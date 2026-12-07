@@ -57,6 +57,8 @@ export interface Catalog {
    * rather than entered here. Null when the counts couldn't be loaded.
    */
   ratingSources: { total: number; imported: number } | null;
+  /** Approved community bottle submissions merged into `brands`. */
+  communityCount: number;
   /** Bottles with enough ratings to rank, best first. */
   ranked: BottleEntry[];
 }
@@ -102,6 +104,7 @@ async function load(): Promise<Catalog> {
   let brands: Brand[];
   let ratings: Record<string, Rating> = {};
   let ratingSources: Catalog["ratingSources"] = null;
+  let communityCount = 0;
   try {
     const [ratingsData, approvedSubs, catalogData, sources] = await Promise.all([
       fetchAllAverageRatings(),
@@ -111,6 +114,7 @@ async function load(): Promise<Catalog> {
     ]);
     ratings = ratingsData;
     ratingSources = sources;
+    communityCount = approvedSubs.filter((s) => s.type === "bottle").length;
     const base = mergeCatalog(catalogData);
     brands = approvedSubs.length > 0 ? mergeApprovedSubmissions(base, approvedSubs) : base;
   } catch {
@@ -203,7 +207,7 @@ async function load(): Promise<Catalog> {
         a.bottle.name.localeCompare(b.bottle.name)
     );
 
-  return { brands, bottles, brandBySlug, bottleBySlug, bottleAliases, bottleById, brandBottles, brandPaths, brandById, ratings, ratingSources, ranked };
+  return { brands, bottles, brandBySlug, bottleBySlug, bottleAliases, bottleById, brandBottles, brandPaths, brandById, ratings, ratingSources, communityCount, ranked };
 }
 
 export function getCatalog(): Promise<Catalog> {

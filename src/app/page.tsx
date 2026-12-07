@@ -14,7 +14,11 @@ export const metadata: Metadata = {
 export default async function Home() {
   const catalog = await getCatalog();
   return (
-    <HomeClient initialRatings={catalog.ratings}>
+    <HomeClient
+      initialRatings={catalog.ratings}
+      initialBrands={catalog.brands}
+      initialCommunityCount={catalog.communityCount}
+    >
       <HomeDirectory catalog={catalog} />
       <SiteFooter />
     </HomeClient>

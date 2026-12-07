@@ -170,7 +170,7 @@ export default function TopRatedLeaderboard({
                 {/* Rank */}
                 <span
                   className="text-[12px] font-bold tabular-nums w-4 text-right flex-shrink-0 mt-px"
-                  style={{ color: i < 3 ? "var(--accent)" : "rgb(var(--ink-rgb) / 0.45)", fontFamily: "Georgia,serif" }}
+                  style={{ color: i < 3 ? "var(--accent)" : MUTED, fontFamily: "Georgia,serif" }}
                 >
                   {i + 1}
                 </span>

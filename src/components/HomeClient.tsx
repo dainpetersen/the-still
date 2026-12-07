@@ -50,9 +50,18 @@ interface Props {
   children?: React.ReactNode;
   /** Ratings as of the server render, so the first paint is already ranked. */
   initialRatings?: RatingMap;
+  /**
+   * Catalog as of the server render. Seeding the explorer with it means the
+   * header counts and the chart match the crawlable directory from the first
+   * paint, instead of showing the smaller static catalog until the client
+   * refetch lands a few seconds later.
+   */
+  initialBrands?: Brand[];
+  /** Approved community bottle submissions as of the server render. */
+  initialCommunityCount?: number;
 }
 
-export default function HomeClient({ children, initialRatings }: Props) {
+export default function HomeClient({ children, initialRatings, initialBrands, initialCommunityCount }: Props) {
   const [colorMode, setColorMode]   = useState<ColorMode>("price");
   const [groupMode, setGroupMode]   = useState<GroupMode>("distillery");
   const [sizeMode,  setSizeMode]    = useState<BubbleSizeMode>("price");
@@ -63,8 +72,8 @@ export default function HomeClient({ children, initialRatings }: Props) {
   const [showSubmit, setShowSubmit] = useState(false);
   const [showAuth, setShowAuth] = useState(false);
   const [ratings, setRatings] = useState<RatingMap>(initialRatings ?? {});
-  const [mergedBrands, setMergedBrands] = useState<Brand[]>(WHISKEY_DATA);
-  const [communityCount, setCommunityCount] = useState(0);
+  const [mergedBrands, setMergedBrands] = useState<Brand[]>(initialBrands ?? WHISKEY_DATA);
+  const [communityCount, setCommunityCount] = useState(initialCommunityCount ?? 0);
   const theme = useTheme();
 
   // ── Auth state ────────────────────────────────────────────────────────────
@@ -420,7 +429,7 @@ export default function HomeClient({ children, initialRatings }: Props) {
                 style={{
                   background: "rgb(var(--panel-rgb) / 0.92)",
                   border: "1px solid rgb(var(--community-rgb) / 0.3)",
-                  color: "rgb(var(--community-rgb) / 0.75)",
+                  color: "rgb(var(--community-rgb) / 0.8)",
                   backdropFilter: "blur(8px)",
                   fontFamily: "Georgia,serif",
                   boxShadow: "0 2px 8px rgba(0,0,0,0.07)",
@@ -594,8 +603,8 @@ export default function HomeClient({ children, initialRatings }: Props) {
                   className="flex justify-between pt-1"
                   style={{ borderTop: "1px solid rgb(var(--community-rgb) / 0.15)" }}
                 >
-                  <span className="text-xs" style={{ color: "rgb(var(--community-rgb) / 0.7)" }}>Community</span>
-                  <span className="font-semibold text-xs" style={{ color: "rgb(var(--community-rgb) / 0.7)" }}>+{communityCount}</span>
+                  <span className="text-xs" style={{ color: "rgb(var(--community-rgb) / 0.8)" }}>Community</span>
+                  <span className="font-semibold text-xs" style={{ color: "rgb(var(--community-rgb) / 0.8)" }}>+{communityCount}</span>
                 </div>
               )}
             </div>

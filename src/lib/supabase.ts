@@ -123,7 +123,30 @@ export async function fetchAllAverageRatings(): Promise<
   const client = getAnonClient();
   if (!client) return {};
 
-  // Paginate in 1000-row pages (PostgREST default max) to fetch all ratings.
+  // Fast path: one grouped aggregate from the database instead of paging the
+  // whole ratings table (~17k rows across ~21 requests on every load). The RPC
+  // returns the raw per-bottle sum and count; the 0.1 rounding stays below so
+  // the numbers are identical to the paging path.
+  const { data: summary, error: summaryError } = await client.rpc("bottle_rating_summary");
+  if (!summaryError && Array.isArray(summary)) {
+    const fast: Record<string, { avg: number; count: number }> = {};
+    for (const row of summary as {
+      bottle_id: string;
+      rating_sum: number | string;
+      rating_count: number | string;
+    }[]) {
+      const count = Number(row.rating_count);
+      if (!count) continue;
+      fast[row.bottle_id] = {
+        avg: Math.round((Number(row.rating_sum) / count) * 10) / 10,
+        count,
+      };
+    }
+    return fast;
+  }
+
+  // Fallback: paginate in 1000-row pages (PostgREST default max) until the
+  // aggregate function above is deployed.
   const PAGE = 1_000;
   const map: Record<string, { sum: number; count: number }> = {};
   let offset = 0;

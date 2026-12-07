@@ -214,3 +214,24 @@ alter table public.brands add column if not exists state text;
 --   2. Create OAuth 2.0 Client ID (Web application)
 --   3. Authorized redirect URI: https://<your-supabase-project>.supabase.co/auth/v1/callback
 --   4. Paste Client ID + Secret into Supabase Dashboard → Auth → Providers → Google
+
+
+-- ── Rating aggregate RPC ──────────────────────────────────────────
+-- The home page used to page the entire ratings table (~17k rows across ~21
+-- requests) on every load just to average scores per bottle. This function
+-- does the grouping in the database and returns one row per rated bottle in a
+-- single request. The client keeps its 0.1 rounding, so the numbers are
+-- identical to the old path. Idempotent — safe to re-run.
+create or replace function public.bottle_rating_summary()
+returns table (bottle_id text, rating_sum bigint, rating_count bigint)
+language sql
+stable
+as $$
+  select bottle_id, sum(rating), count(*)
+  from public.ratings
+  group by bottle_id
+$$;
+
+-- The explorer's anonymous client (no JWT) calls this over PostgREST; make
+-- sure the public read roles can execute it.
+grant execute on function public.bottle_rating_summary() to anon, authenticated;

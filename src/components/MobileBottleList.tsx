@@ -208,7 +208,7 @@ export default function MobileBottleList({ brands, ratings, searchQuery, onSearc
                   {ranked && (
                     <span
                       className="text-[13px] font-bold tabular-nums w-6 text-right flex-shrink-0 mt-0.5"
-                      style={{ color: i < 3 ? "var(--accent)" : "rgb(var(--ink-rgb) / 0.45)", fontFamily: "Georgia,serif" }}
+                      style={{ color: i < 3 ? "var(--accent)" : MUTED, fontFamily: "Georgia,serif" }}
                     >
                       {i + 1}
                     </span>

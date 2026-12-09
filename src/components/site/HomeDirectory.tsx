@@ -47,7 +47,7 @@ export default function HomeDirectory({ catalog }: { catalog: Catalog }) {
   const byStyle = STYLE_ORDER.map((style) => ({
     style,
     total: bottles.filter((e) => e.bottle.style === style).length,
-    best: ranked.filter((e) => e.bottle.style === style).slice(0, 3),
+    best: ranked.filter((e) => e.bottle.style === style).slice(0, 2),
   })).filter((g) => g.best.length > 0);
   const directory = brands
     .filter((b) => catalog.brandPaths.has(b.id))
@@ -64,19 +64,19 @@ export default function HomeDirectory({ catalog }: { catalog: Catalog }) {
           >
             A community catalog of American whiskey
           </h1>
-          <p className="cc-serif mt-4 text-[18px] leading-[1.65]" style={{ color: "rgb(var(--ink-rgb) / 0.8)" }}>
+          <p className="cc-serif mt-4 max-w-2xl text-[18px] leading-[1.65]" style={{ color: "rgb(var(--ink-rgb) / 0.8)" }}>
             Common Cask maps {bottles.length} bottles from {brands.length} distilleries and independent bottlers —
             bourbon, rye, wheated bourbon, Tennessee whiskey and American single malt — each with its proof, age,
             suggested retail price, rarity and a community rating out of 10
             {ratingTotal > 0 ? `, drawn from ${ratingTotal.toLocaleString("en-US")} ratings` : ""}. No sponsored
             placements and no paid rankings.
           </p>
-          <p className="mt-3 text-[15px] leading-relaxed" style={{ color: "rgb(var(--ink-rgb) / 0.7)" }}>
+          <p className="mt-3 max-w-2xl text-[15px] leading-relaxed" style={{ color: "rgb(var(--ink-rgb) / 0.7)" }}>
             Use the explorer above to search, sort and group every bottle, and select one to see its details or
             rate it. Most ratings are scores from public whiskey reviews on Reddit; the rest come from members
             here. <Link href="/about#ratings" className="cc-link">How ratings work</Link>.
           </p>
-          <p className="mt-3 text-[15px] leading-relaxed" style={{ color: "rgb(var(--ink-rgb) / 0.7)" }}>
+          <p className="mt-3 max-w-2xl text-[15px] leading-relaxed" style={{ color: "rgb(var(--ink-rgb) / 0.7)" }}>
             Missing something? Sign in and use <em>Submit a Bottle</em> — every entry is reviewed before it goes
             live.
           </p>
@@ -101,7 +101,7 @@ export default function HomeDirectory({ catalog }: { catalog: Catalog }) {
             <section>
               <h2 className="cc-serif text-[24px]" style={{ fontWeight: 400 }}>Best by style</h2>
               <p className="text-[13px] mt-1" style={{ color: "var(--ink-muted)" }}>
-                The three highest-rated bottles in each style.
+                The two highest-rated bottles in each style.
               </p>
               <div className="mt-3 flex flex-col gap-5">
                 {byStyle.map((group) => (

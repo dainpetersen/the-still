@@ -75,18 +75,21 @@ export default async function BrandsIndexPage() {
                   <span aria-hidden="true" className="flex-1 h-px" style={{ background: "rgb(var(--ink-rgb) / 0.12)" }} />
                   <span className="cc-mono-label" aria-label={`${list.length} producers`}>{list.length}</span>
                 </div>
-                <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                  {list.map((brand) => {
-                    const count = bottleCount(catalog, brand);
-                    const ratings = ratingsFor(brand);
-                    return (
-                      <li key={brand.id}>
-                        <Link
-                          href={catalog.brandPaths.get(brand.id)!}
-                          className="cc-card flex flex-col gap-1.5 rounded-sm p-4 h-full"
-                        >
-                          <span className="flex items-start justify-between gap-2">
-                            <h3 className="text-[16px] font-medium leading-snug">{brand.name}</h3>
+                {list.length <= 2 ? (
+                  /* A one-or-two-producer state doesn't justify the card grid's
+                     height — a dense row keeps the page from scrolling past
+                     whole states for a single distillery. */
+                  <ul>
+                    {list.map((brand) => {
+                      const count = bottleCount(catalog, brand);
+                      const ratings = ratingsFor(brand);
+                      return (
+                        <li key={brand.id} className="cc-row">
+                          <Link
+                            href={catalog.brandPaths.get(brand.id)!}
+                            className="flex items-baseline gap-3 py-2.5"
+                          >
+                            <h3 className="text-[15px] font-medium leading-snug">{brand.name}</h3>
                             {brand.isNDP && (
                               <span
                                 className="cc-mono-label px-1 rounded-sm flex-shrink-0"
@@ -96,21 +99,58 @@ export default async function BrandsIndexPage() {
                                 NDP
                               </span>
                             )}
-                          </span>
-                          {brand.region && (
-                            <span className="cc-serif text-[14px]" style={{ fontStyle: "italic", color: "rgb(var(--ink-rgb) / 0.6)" }}>
-                              {brand.region}
+                            {brand.region && (
+                              <span className="cc-serif text-[13px] flex-1 min-w-0 truncate" style={{ fontStyle: "italic", color: "rgb(var(--ink-rgb) / 0.6)" }}>
+                                {brand.region}
+                              </span>
+                            )}
+                            <span className="font-mono text-[12px] flex-shrink-0" style={{ color: "rgb(var(--ink-rgb) / 0.6)" }}>
+                              {count} {count === 1 ? "bottle" : "bottles"}
+                              {ratings > 0 ? ` · ${ratings.toLocaleString("en-US")} ratings` : ""}
                             </span>
-                          )}
-                          <span className="font-mono text-[12px] mt-auto pt-1" style={{ color: "rgb(var(--ink-rgb) / 0.6)" }}>
-                            {count} {count === 1 ? "bottle" : "bottles"}
-                            {ratings > 0 ? ` · ${ratings.toLocaleString("en-US")} ratings` : ""}
-                          </span>
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                    {list.map((brand) => {
+                      const count = bottleCount(catalog, brand);
+                      const ratings = ratingsFor(brand);
+                      return (
+                        <li key={brand.id}>
+                          <Link
+                            href={catalog.brandPaths.get(brand.id)!}
+                            className="cc-card flex flex-col gap-1.5 rounded-sm p-4 h-full"
+                          >
+                            <span className="flex items-start justify-between gap-2">
+                              <h3 className="text-[16px] font-medium leading-snug">{brand.name}</h3>
+                              {brand.isNDP && (
+                                <span
+                                  className="cc-mono-label px-1 rounded-sm flex-shrink-0"
+                                  style={{ border: "1px solid rgb(var(--ink-rgb) / 0.25)" }}
+                                  title="Non-distilling producer"
+                                >
+                                  NDP
+                                </span>
+                              )}
+                            </span>
+                            {brand.region && (
+                              <span className="cc-serif text-[14px]" style={{ fontStyle: "italic", color: "rgb(var(--ink-rgb) / 0.6)" }}>
+                                {brand.region}
+                              </span>
+                            )}
+                            <span className="font-mono text-[12px] mt-auto pt-1" style={{ color: "rgb(var(--ink-rgb) / 0.6)" }}>
+                              {count} {count === 1 ? "bottle" : "bottles"}
+                              {ratings > 0 ? ` · ${ratings.toLocaleString("en-US")} ratings` : ""}
+                            </span>
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
               </section>
             );
           })}

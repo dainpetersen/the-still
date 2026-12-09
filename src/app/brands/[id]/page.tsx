@@ -241,12 +241,39 @@ export default async function BrandPage({ params }: Params) {
           </dl>
         </header>
 
+        {showSubBrandHeaders && (
+          /* Sticky jump-nav: the longest lineups run thousands of pixels, so a
+             pinned row of family links keeps your place and lets you hop. */
+          <nav
+            aria-label="Bottle families"
+            className="sticky top-0 z-30 -mx-5 sm:-mx-8 px-5 sm:px-8 py-2.5 flex gap-2 overflow-x-auto"
+            style={{
+              background: "rgb(var(--bg-rgb) / 0.92)",
+              backdropFilter: "blur(8px)",
+              borderBottom: "1px solid rgb(var(--ink-rgb) / 0.1)",
+              scrollbarWidth: "none",
+            }}
+          >
+            {brand.subBrands
+              .filter((sb) => entries.some((e) => e.subBrand.id === sb.id))
+              .map((sb) => (
+                <a
+                  key={sb.id}
+                  href={`#${sb.id}`}
+                  className="font-mono text-[11px] uppercase tracking-[0.14em] whitespace-nowrap flex-shrink-0 rounded-sm border border-ink/20 px-2.5 py-1 text-muted transition-colors hover:text-ink hover:border-ink/40"
+                >
+                  {sb.name}
+                </a>
+              ))}
+          </nav>
+        )}
+
         <div className="flex flex-col gap-10 mt-8">
           {brand.subBrands.map((subBrand) => {
             const rows = entries.filter((e) => e.subBrand.id === subBrand.id);
             if (rows.length === 0) return null;
             return (
-              <section key={subBrand.id}>
+              <section key={subBrand.id} id={subBrand.id} className="scroll-mt-16">
                 {showSubBrandHeaders && (
                   <div className="flex items-center gap-3 mb-1">
                     <h2 className="cc-mono-label" style={{ fontSize: "12px", color: "rgb(var(--ink-rgb) / 0.7)" }}>

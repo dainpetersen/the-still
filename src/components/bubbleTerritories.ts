@@ -83,6 +83,18 @@ export function rgId(id: string): string {
   return `rg-${id.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
 }
 
+/**
+ * A producer's name as written beside the chart: without the "Distillery",
+ * "Distilling Co." and similar endings that every name has and no label needs.
+ */
+export function shortLabel(name: string): string {
+  const short = name
+    .replace(/\s*\([^)]*\)\s*$/, "")
+    .replace(/\s+(Distillery|Distilling Co\.?|Distilling|Distillers|Whiskey Company|Whiskey Co\.?|Bourbon Company|Company|Spirits|Whiskey|Bourbon)$/i, "")
+    .trim();
+  return short.length >= 3 ? short : name;
+}
+
 function reducedMotion(): boolean {
   return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
@@ -265,7 +277,12 @@ export function renderTerritories<N extends TerritoryNode>(ctx: TerritoryContext
     nodes.map((n) => ({ id: n.id, r: n.r, group: n.groupKey })),
     ctx.places
   );
-  const labelSpace = Math.max(84, Math.min(190, W * 0.17));
+  // Room for the label columns: enough for the longest name, within reason.
+  const groupNames = [...new Set(nodes.map((n) => n.groupKey))];
+  const crowded = groupNames.length > 44;
+  const labelSize = crowded ? 11 : 12;
+  const longest = Math.max(0, ...groupNames.map((g) => shortLabel(g).length));
+  const labelSpace = Math.max(84, Math.min(W * 0.2, longest * labelSize * 0.69 + 18));
   const availW = W - labelSpace * 2;
   const availH = H - TOP_CLEAR - BOTTOM_PAD;
   const k = layout.radius > 0 ? Math.max(0.5, Math.min(MAX_SCALE, Math.min(availW, availH) / (layout.radius * 2))) : 1;
@@ -456,7 +473,6 @@ export function renderTerritories<N extends TerritoryNode>(ctx: TerritoryContext
           .attr("x", (d) => d.x)
           .attr("y", (d) => d.y)
           .attr("opacity", 0)
-          .attr("font-size", "12px")
           .attr("font-weight", "700")
           .attr("letter-spacing", "0.08em")
           .attr("paint-order", "stroke")
@@ -465,13 +481,14 @@ export function renderTerritories<N extends TerritoryNode>(ctx: TerritoryContext
       (update) => update,
       (exit) => exit.remove()
     )
-    .text((d) => d.key.toUpperCase())
+    .attr("font-size", `${labelSize}px`)
+    .text((d) => shortLabel(d.key).toUpperCase())
     .style("fill", (d) => ringColor(d.key))
     .style("stroke", "var(--bg)")
     .style("cursor", "pointer");
 
   const PAD = 26;
-  const LINE = 15 + 3;
+  const LINE = crowded ? 13 + 2 : 15 + 3;
   const MARGIN = 4;
   const reach = cloudR + PAD;
   const widths = new Map<string, number>();

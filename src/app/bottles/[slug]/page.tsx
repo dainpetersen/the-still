@@ -149,10 +149,17 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const description = review
     ? `${review.headline.trim().replace(/[.!?]*$/, ".")}${overall != null ? ` Scored ${overall.toFixed(1)}/10` : " Reviewed"} for nose, palate, finish and complexity, with a flavor profile and value rating. ${facts.slice(0, 3).join(", ")}.`
     : `${bottle.name} from ${brand.name}: ${facts.join(", ")}. Tasting notes, rarity, and similar ${styleNoun(entry)} bottles.`;
+  // "Eagle Rare 10 Year Review" is the search; the producer follows when the
+  // bottle's own name doesn't say who makes it and there is room for it.
+  const reviewTitle = `${bottle.name} Review`;
   const title = review
-    ? name.length <= 34
-      ? `${name} Review — Scores & Flavor`
-      : `${name} Review`
+    ? name !== bottle.name
+      ? reviewTitle.length + brand.name.length <= 44
+        ? `${reviewTitle} — ${brand.name}`
+        : reviewTitle
+      : reviewTitle.length <= 30
+        ? `${reviewTitle} — Scores & Flavor`
+        : reviewTitle
     : name.length <= 42
       ? `${name} — Proof, Price & Rating`
       : name;

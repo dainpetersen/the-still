@@ -8,8 +8,15 @@ import ReviewForm, { type BottleOption } from "../ReviewForm";
 export const dynamic = "force-dynamic";
 
 /** /admin/reviews/new writes a new review; any other id edits that one. */
-export default async function AdminReviewEditPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function AdminReviewEditPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ saved?: string }>;
+}) {
   const { id } = await params;
+  const { saved } = await searchParams;
   const isNew = id === "new";
 
   let review: Review | null = null;
@@ -47,7 +54,8 @@ export default async function AdminReviewEditPage({ params }: { params: Promise<
         </Link>
         <span className="font-bold text-sm">{isNew ? "New review" : "Edit review"}</span>
       </header>
-      <ReviewForm review={review} bottles={bottles} />
+      {/* Keyed by review so opening another one always starts from its own data. */}
+      <ReviewForm key={review?.id ?? "new"} review={review} bottles={bottles} justSaved={saved === "1"} />
     </main>
   );
 }

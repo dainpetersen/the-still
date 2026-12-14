@@ -152,9 +152,18 @@ function FlavorInput({
   );
 }
 
-export default function ReviewForm({ review, bottles }: { review: Review | null; bottles: BottleOption[] }) {
+export default function ReviewForm({
+  review,
+  bottles,
+  justSaved,
+}: {
+  review: Review | null;
+  bottles: BottleOption[];
+  /** Set on the first load after a new review was saved, to confirm it. */
+  justSaved?: boolean;
+}) {
   const router = useRouter();
-  const [id, setId] = useState<string | null>(review?.id ?? null);
+  const id = review?.id ?? null;
   const [status, setStatus] = useState<ReviewStatus>(review?.status ?? "draft");
   const [fields, setFields] = useState<ReviewFields>(() => {
     if (!review) return blank();
@@ -163,7 +172,17 @@ export default function ReviewForm({ review, bottles }: { review: Review | null;
     return Object.fromEntries(Object.keys(base).map((k) => [k, review[k as keyof ReviewFields]])) as unknown as ReviewFields;
   });
   const [query, setQuery] = useState("");
-  const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string; path?: string | null } | null>(null);
+  const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string; path?: string | null } | null>(() =>
+    justSaved && review
+      ? review.status === "published"
+        ? {
+            kind: "ok",
+            text: "Published. It's on the site now.",
+            path: bottles.find((b) => b.id === review.bottleId)?.path,
+          }
+        : { kind: "ok", text: "Draft saved. Only you can see it." }
+      : null
+  );
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [isPending, startTransition] = useTransition();
@@ -175,11 +194,17 @@ export default function ReviewForm({ review, bottles }: { review: Review | null;
 
   const bottle = bottles.find((b) => b.id === fields.bottleId);
   const matches = useMemo(() => {
-    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    // "blantons" should find "Blanton's", and "makers 46" "Maker's Mark 46".
+    const plain = (t: string) =>
+      t
+        .toLowerCase()
+        .replace(/['’.]/g, "")
+        .replace(/[^a-z0-9]+/g, " ");
+    const words = plain(query).split(" ").filter(Boolean);
     if (words.length === 0) return [];
     return bottles
       .filter((b) => {
-        const hay = `${b.name} ${b.brand}`.toLowerCase();
+        const hay = plain(`${b.name} ${b.brand}`);
         return words.every((w) => hay.includes(w));
       })
       .slice(0, 8);
@@ -198,6 +223,14 @@ export default function ReviewForm({ review, bottles }: { review: Review | null;
         setMessage({ kind: "error", text: result.error });
         return;
       }
+      if (!id) {
+        // A first save gives the review its own address. Load that page (it
+        // confirms the save itself) so a reload or a later edit lands on the
+        // saved review rather than on a second blank one.
+        setDirty(false);
+        router.replace(`/admin/reviews/${result.id}?saved=1`);
+        return;
+      }
       setDirty(false);
       setStatus(result.status);
       setMessage({
@@ -212,10 +245,6 @@ export default function ReviewForm({ review, bottles }: { review: Review | null;
                 : "Draft saved. Only you can see it.",
         path: result.status === "published" ? result.path : null,
       });
-      if (!id) {
-        setId(result.id);
-        router.replace(`/admin/reviews/${result.id}`);
-      }
     });
   }
 

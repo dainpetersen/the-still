@@ -11,11 +11,13 @@ import { FLAVOR_AXES, FLAVOR_MAX, type ReviewFlavor } from "@/types/review";
  * Plain SVG with no client code, so it renders in the page HTML.
  */
 
-const W = 340;
-const H = 300;
+// Kept compact so that at the ~270px the chart gets beside the scores, the
+// axis labels still render at about 12px.
+const W = 300;
+const H = 252;
 const CX = W / 2;
-const CY = 150;
-const R = 100;
+const CY = 130;
+const R = 84;
 
 function point(i: number, r: number): [number, number] {
   const angle = -Math.PI / 2 + (i * 2 * Math.PI) / FLAVOR_AXES.length;
@@ -40,7 +42,7 @@ export default function FlavorRadar({ flavor }: { flavor: ReviewFlavor }) {
         width="100%"
         role="img"
         aria-label={`Flavor profile on a scale of 0 to ${FLAVOR_MAX}: ${summary}.`}
-        style={{ maxWidth: 380, display: "block", margin: "0 auto" }}
+        style={{ maxWidth: 360, display: "block", margin: "0 auto" }}
       >
         {/* Scale: one ring per point, the outer one a little firmer. */}
         {[1, 2, 3, 4, 5].map((level) => (
@@ -80,16 +82,16 @@ export default function FlavorRadar({ flavor }: { flavor: ReviewFlavor }) {
         })}
 
         {FLAVOR_AXES.map((a, i) => {
-          const [x, y] = point(i, R + 16);
+          const [x, y] = point(i, R + 13);
           const cos = Math.cos(-Math.PI / 2 + (i * 2 * Math.PI) / FLAVOR_AXES.length);
           const anchor = Math.abs(cos) < 0.2 ? "middle" : cos > 0 ? "start" : "end";
           const v = values[i];
           return (
-            <text key={a.key} x={x} y={y} textAnchor={anchor} dominantBaseline="middle" fontSize={13}>
+            <text key={a.key} x={x} y={y} textAnchor={anchor} dominantBaseline="middle" fontSize={14}>
               <title>{a.hint}</title>
               <tspan fill="rgb(var(--ink-rgb) / 0.75)">{a.label}</tspan>
               <tspan
-                dx={5}
+                dx={4}
                 fill="var(--ink)"
                 fontWeight={600}
                 fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"

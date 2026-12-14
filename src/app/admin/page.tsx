@@ -151,6 +151,13 @@ export default async function AdminPage() {
             {pending.length} pending · {approved.length} approved · {rejected.length} rejected
           </span>
           <a
+            href="/admin/reviews"
+            className="text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors"
+            style={{ background: "rgba(245,158,11,0.12)", border: "1px solid rgba(245,158,11,0.4)", color: "#f59e0b" }}
+          >
+            Reviews
+          </a>
+          <a
             href="/"
             className="text-xs px-3 py-1.5 rounded-lg transition-colors"
             style={{ border: "1px solid rgba(255,255,255,0.1)", color: "#9ca3af" }}

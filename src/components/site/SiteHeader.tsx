@@ -1,9 +1,12 @@
 import Link from "next/link";
 import Logo from "@/components/Logo";
 import ThemeToggle from "@/components/ThemeToggle";
+import { countPublishedReviews } from "@/lib/reviews";
 
 /** Header for the catalog pages (the explorer on "/" has its own). */
-export default function SiteHeader() {
+export default async function SiteHeader() {
+  // The Reviews link appears with the first published review.
+  const hasReviews = (await countPublishedReviews()) > 0;
   return (
     <header style={{ borderBottom: "1px solid rgb(var(--ink-rgb) / 0.12)" }}>
       <div className="max-w-5xl mx-auto px-5 sm:px-8 h-[52px] flex items-center gap-6">
@@ -17,6 +20,11 @@ export default function SiteHeader() {
           <Link href="/brands" className="cc-link" style={{ textDecoration: "none" }}>
             Distilleries
           </Link>
+          {hasReviews && (
+            <Link href="/reviews" className="cc-link" style={{ textDecoration: "none" }}>
+              Reviews
+            </Link>
+          )}
           <ThemeToggle />
         </nav>
       </div>

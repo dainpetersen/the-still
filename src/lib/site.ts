@@ -15,6 +15,9 @@
 export const SITE_URL = "https://www.commoncask.com";
 export const SITE_NAME = "Common Cask";
 
+/** Byline on Common Cask's own bottle reviews (page copy and search markup). */
+export const REVIEW_AUTHOR = "Common Cask";
+
 /** Absolute URL for a site-relative path ("/brands/four-roses"). */
 export function absoluteUrl(path = "/"): string {
   if (path === "/" || path === "") return SITE_URL;

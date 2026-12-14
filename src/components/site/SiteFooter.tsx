@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { countPublishedReviews } from "@/lib/reviews";
 
-export default function SiteFooter() {
+export default async function SiteFooter() {
+  const hasReviews = (await countPublishedReviews()) > 0;
   return (
     <footer
       className="mt-16"
@@ -13,6 +15,7 @@ export default function SiteFooter() {
         <nav aria-label="Footer" className="sm:ml-auto flex gap-5">
           <Link href="/" className="cc-link">Explorer</Link>
           <Link href="/brands" className="cc-link">All distilleries</Link>
+          {hasReviews && <Link href="/reviews" className="cc-link">Reviews</Link>}
           <Link href="/about" className="cc-link">About &amp; ratings</Link>
         </nav>
       </div>

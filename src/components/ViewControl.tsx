@@ -3,8 +3,8 @@
 import type { ViewMode } from "@/types/whiskey";
 
 const VIEWS: { mode: ViewMode; label: string; hint: string }[] = [
-  { mode: "clusters", label: "Clusters", hint: "Every bottle, gathered into its group." },
   { mode: "value", label: "Value map", hint: "Price across, rating up: what your money buys." },
+  { mode: "clusters", label: "Clusters", hint: "Every bottle, gathered into its group." },
   { mode: "treemap", label: "Treemap", hint: "The whole shelf with no gaps." },
 ];
 

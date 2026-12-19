@@ -82,6 +82,7 @@ const STYLE_ACCENT: Record<WhiskeyStyle, { badge: string; bar: string }> = {
   "Tennessee Whiskey": { badge: "bg-sky-800/10 text-sky-900 border-sky-700/30 dark:bg-sky-300/10 dark:text-sky-300 dark:border-sky-300/30", bar: "bg-sky-700 dark:bg-sky-400" },
   "Blended American": { badge: "bg-violet-800/10 text-violet-900 border-violet-700/30 dark:bg-violet-300/10 dark:text-violet-300 dark:border-violet-300/30", bar: "bg-violet-700 dark:bg-violet-400" },
   "American Single Malt": { badge: "bg-teal-800/10 text-teal-900 border-teal-700/30 dark:bg-teal-300/10 dark:text-teal-300 dark:border-teal-300/30", bar: "bg-teal-700 dark:bg-teal-400" },
+  "Canadian Whisky": { badge: "bg-rose-800/10 text-rose-900 border-rose-700/30 dark:bg-rose-300/10 dark:text-rose-300 dark:border-rose-300/30", bar: "bg-rose-700 dark:bg-rose-400" },
 };
 const FALLBACK_ACCENT = { badge: "bg-stone-400/10 text-stone-800 border-stone-500/30 dark:text-stone-300 dark:border-stone-400/30", bar: "bg-stone-500" };
 

@@ -11,6 +11,11 @@ import type { Brand, WhiskeyStyle } from "@/types/whiskey";
 // Supabase brand IDs that are duplicates/typos consolidated into static data
 const DEPRECATED_CATALOG_IDS = new Set(["new-rifff", "new-riff"]);
 
+// Supabase bottle rows replaced by static entries under other ids. "stagg-jr"
+// was one entry for every batch; Stagg is now listed once per release year
+// ("stagg-2013" … "stagg-2026"), and /bottles/stagg-jr redirects (next.config.ts).
+const DEPRECATED_BOTTLE_IDS = new Set(["stagg-jr"]);
+
 const STATE_NAMES: Record<string, string> = {
   AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California",
   CO: "Colorado", CT: "Connecticut", DE: "Delaware", FL: "Florida", GA: "Georgia",
@@ -76,9 +81,15 @@ export function enrichCatalogStyles(catalog: Brand[]): Brand[] {
 export function mergeCatalog(catalogData: Brand[] | null): Brand[] {
   if (!catalogData) return WHISKEY_DATA;
 
-  const enriched = enrichCatalogStyles(catalogData).filter(
-    (b) => !DEPRECATED_CATALOG_IDS.has(b.id)
-  );
+  const enriched = enrichCatalogStyles(catalogData)
+    .filter((b) => !DEPRECATED_CATALOG_IDS.has(b.id))
+    .map((b) => ({
+      ...b,
+      subBrands: b.subBrands.map((sb) => ({
+        ...sb,
+        bottles: sb.bottles.filter((bt) => !DEPRECATED_BOTTLE_IDS.has(bt.id)),
+      })),
+    }));
   const catalogBrandMap = new Map(enriched.map((b) => [b.id, b]));
   // IDs of static top-level brands — used to skip Supabase sub-brands whose
   // ID collides with a standalone static brand (e.g. Supabase "makers-mark"

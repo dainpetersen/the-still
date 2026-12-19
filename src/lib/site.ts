@@ -15,6 +15,13 @@
 export const SITE_URL = "https://www.commoncask.com";
 export const SITE_NAME = "Common Cask";
 
+/**
+ * The time zone dates are shown in. Without one, a review published on a
+ * Friday evening in the US would be dated Saturday, because the server's
+ * clock runs on UTC.
+ */
+export const SITE_TIME_ZONE = "America/Chicago";
+
 /** Byline on Common Cask's own bottle reviews (page copy and search markup). */
 export const REVIEW_AUTHOR = "Common Cask";
 

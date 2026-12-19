@@ -1,4 +1,4 @@
-import { REVIEW_AUTHOR } from "@/lib/site";
+import { REVIEW_AUTHOR, SITE_TIME_ZONE } from "@/lib/site";
 import { paragraphs, type ReviewFields } from "@/types/review";
 import ScoreBars from "./ScoreBars";
 import FlavorRadar from "./FlavorRadar";
@@ -9,9 +9,16 @@ import FlavorRadar from "./FlavorRadar";
  */
 
 function formatDay(iso: string): string {
-  const d = new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso);
+  // A bare date ("2026-12-18") is already a calendar day, so it must not shift.
+  const dayOnly = iso.length === 10;
+  const d = new Date(dayOnly ? `${iso}T12:00:00Z` : iso);
   if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+  return d.toLocaleDateString("en-US", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+    timeZone: dayOnly ? "UTC" : SITE_TIME_ZONE,
+  });
 }
 
 export default function ReviewSection({

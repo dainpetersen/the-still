@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { getCatalog } from "@/lib/catalog";
 import { fetchAllReviews } from "@/lib/reviews";
+import { SITE_TIME_ZONE } from "@/lib/site";
 import { overallScore, type Review } from "@/types/review";
 
 export const dynamic = "force-dynamic";
 
 function formatDate(iso: string | null) {
   if (!iso) return "—";
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: SITE_TIME_ZONE });
 }
 
 export default async function AdminReviewsPage() {

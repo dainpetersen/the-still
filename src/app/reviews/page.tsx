@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { getCatalog, proofOf, qualifiedName } from "@/lib/catalog";
 import { fetchPublishedReviews } from "@/lib/reviews";
-import { OG_IMAGES, absoluteUrl } from "@/lib/site";
+import { OG_IMAGES, SITE_TIME_ZONE, absoluteUrl } from "@/lib/site";
 import { overallScore } from "@/types/review";
 import SiteHeader from "@/components/site/SiteHeader";
 import SiteFooter from "@/components/site/SiteFooter";
@@ -38,7 +38,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 function formatDay(iso: string | null): string {
   if (!iso) return "";
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: SITE_TIME_ZONE });
 }
 
 export default async function ReviewsIndexPage() {

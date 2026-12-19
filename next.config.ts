@@ -5,6 +5,9 @@ const nextConfig: NextConfig = {
     return [
       // Stagg used to be one entry for every batch; it is now one per release year.
       { source: "/bottles/stagg-jr", destination: "/bottles/stagg-2026", permanent: false },
+      // The 2023 Four Roses Limited Edition Small Batch was listed three times.
+      { source: "/bottles/four-roses-el-2023", destination: "/bottles/four-roses-le-2023", permanent: true },
+      { source: "/bottles/four-roses-135th", destination: "/bottles/four-roses-le-2023", permanent: true },
     ];
   },
   images: {

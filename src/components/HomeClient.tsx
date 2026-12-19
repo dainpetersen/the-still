@@ -76,7 +76,7 @@ interface Props {
 }
 
 export default function HomeClient({ children, initialRatings, initialBrands, initialCommunityCount }: Props) {
-  const [viewMode, setViewMode]     = useState<ViewMode>("clusters");
+  const [viewMode, setViewMode]     = useState<ViewMode>("value");
   const [colorChoice, setColorChoice] = useState<ColorChoice>("auto");
   const [groupMode, setGroupMode]   = useState<GroupMode>("distillery");
   const [sizeMode,  setSizeMode]    = useState<BubbleSizeMode>("price");

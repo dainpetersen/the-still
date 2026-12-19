@@ -17,6 +17,11 @@
  *
  * Ratings are stored as integers (1–10). If rating_raw is a decimal (e.g. 8.5)
  * it is rounded to the nearest integer before insert.
+ *
+ * A row with a `date` (YYYY-MM-DD, the day it was posted on Reddit) is stored
+ * with that as its created_at, so the site shows when the review was written
+ * rather than when it was imported. Noon UTC keeps it on the same calendar day
+ * in every US time zone.
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
@@ -123,6 +128,7 @@ async function main() {
     palate:     r.palate || null,
     finish:     r.finish || null,
     session_id: `reddit_${r.reddit_id}`,
+    ...(/^\d{4}-\d{2}-\d{2}$/.test(r.date ?? "") ? { created_at: `${r.date}T12:00:00+00:00` } : {}),
     // user_id intentionally left null — these are community-sourced ratings
   }));
 

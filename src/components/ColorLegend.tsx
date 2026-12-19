@@ -2,27 +2,32 @@
 
 import { useMemo } from "react";
 import * as d3 from "d3";
-import { ColorMode } from "@/types/whiskey";
+import type { ColorChoice } from "@/types/whiskey";
+import type { ScaleColorMode } from "@/lib/chartNodes";
 import { buildPriceScale, chartPalette, priceRamp, type ChartTheme } from "@/lib/colorScales";
 
 interface Props {
-  colorMode: ColorMode;
-  onColorModeChange: (mode: ColorMode) => void;
-  distilleryColors?: Map<string, string>;
+  /** What the reader picked: a measure, or "auto". */
+  choice: ColorChoice;
+  /** The measure actually on the chart (what "auto" resolved to). */
+  colorMode: ScaleColorMode;
+  onChange: (choice: ColorChoice) => void;
+  /** Said under the options while "auto" is picked: why this view shows what it shows. */
+  autoNote: string;
   /** Prices of the bottles on the chart — the price colours are ranked from these. */
   prices: number[];
   /** Which theme is showing; the chart's colours differ between them. */
   theme: ChartTheme;
 }
 
-const MODES: { value: ColorMode; label: string; emoji: string }[] = [
-  { value: "price",  label: "Price",  emoji: "💰" },
-  { value: "rating", label: "Rating", emoji: "⭐" },
-  { value: "rarity", label: "Rarity", emoji: "💎" },
-  { value: "brand",  label: "Brand",  emoji: "🏭" },
+const CHOICES: { value: ColorChoice; label: string }[] = [
+  { value: "auto",   label: "Auto" },
+  { value: "price",  label: "Price" },
+  { value: "rating", label: "Rating" },
+  { value: "rarity", label: "Rarity" },
 ];
 
-const BAR_WIDTH = 160;
+const BAR_WIDTH = 200;
 const BAR_HEIGHT = 10;
 const LABEL_COLOR = "var(--ink-muted)";
 
@@ -100,60 +105,22 @@ function RangeLegend({ colorMode, theme }: { colorMode: "rating" | "rarity"; the
   );
 }
 
-function BrandLegend({ distilleryColors }: { distilleryColors: Map<string, string> }) {
+export default function ColorLegend({ choice, colorMode, onChange, autoNote, prices, theme }: Props) {
   return (
-    <div className="mt-3 space-y-1.5 overflow-y-auto" style={{ maxHeight: 180 }}>
-      {[...distilleryColors.entries()].map(([name, color]) => (
-        <div key={name} className="flex items-center gap-2">
-          <div className="flex-shrink-0 rounded-full" style={{ width: 8, height: 8, background: color }} />
-          <span className="text-[12px] truncate" style={{ color: "rgb(var(--ink-rgb) / 0.75)" }}>
-            {name}
-          </span>
-        </div>
-      ))}
-    </div>
-  );
-}
+    <div className="select-none">
+      <p className="cc-mono-label mb-2">Color by</p>
 
-export default function ColorLegend({ colorMode, onColorModeChange, distilleryColors, prices, theme }: Props) {
-  return (
-    <div
-      className="rounded-sm p-4 select-none"
-      style={{
-        background: "rgb(var(--panel-rgb) / 0.92)",
-        border: "1px solid var(--line)",
-        backdropFilter: "blur(4px)",
-      }}
-    >
-      <p
-        className="text-xs uppercase tracking-widest mb-3"
-        style={{ color: LABEL_COLOR, fontFamily: "Georgia,serif", letterSpacing: "0.13em" }}
-      >
-        Color by
-      </p>
-
-      <div className="flex flex-col gap-1">
-        {MODES.map((m) => (
-          <button
-            key={m.value}
-            onClick={() => onColorModeChange(m.value)}
-            aria-pressed={colorMode === m.value}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-sm text-sm font-medium transition-all text-left"
-            style={
-              colorMode === m.value
-                ? { background: "rgb(var(--ink-rgb) / 0.1)", color: "var(--ink)", border: "1px solid rgb(var(--ink-rgb) / 0.25)" }
-                : { background: "transparent", color: "var(--ink-muted)", border: "1px solid transparent" }
-            }
-          >
-            <span aria-hidden="true">{m.emoji}</span>
-            <span>{m.label}</span>
+      <div className="grid grid-cols-2 gap-1">
+        {CHOICES.map((c) => (
+          <button key={c.value} type="button" className="cc-choice" aria-pressed={choice === c.value} onClick={() => onChange(c.value)}>
+            {c.label}
           </button>
         ))}
       </div>
 
       {colorMode === "price" && <PriceLegend prices={prices} theme={theme} />}
       {(colorMode === "rating" || colorMode === "rarity") && <RangeLegend colorMode={colorMode} theme={theme} />}
-      {colorMode === "brand" && distilleryColors && <BrandLegend distilleryColors={distilleryColors} />}
+      {choice === "auto" && <Note>{autoNote}</Note>}
     </div>
   );
 }

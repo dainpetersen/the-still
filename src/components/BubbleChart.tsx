@@ -4,13 +4,12 @@ import { useEffect, useMemo, useRef, useCallback } from "react";
 import * as d3 from "d3";
 import {
   Brand,
-  Bottle,
   ColorMode,
   GroupMode,
   BubbleSizeMode,
   WhiskeyStyle,
 } from "@/types/whiskey";
-import { getAgeTier, getPriceTier } from "@/data/whiskeys";
+import { bottleTooltipHtml, canonicalOrder, computeRadius, esc, getGroupKey } from "@/lib/chartNodes";
 import { buildDistilleryColors } from "@/lib/distilleryColors";
 import { stateFromRegion } from "@/lib/mergeCatalog";
 import {
@@ -74,47 +73,6 @@ interface Props {
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
-
-function getGroupKey(bt: Bottle, brand: Brand, mode: GroupMode): string {
-  switch (mode) {
-    case "distillery": return brand.name;
-    case "style":      return bt.style ?? "Unknown";
-    case "state":      return brand.state ?? "Unknown";
-    case "ageTier":    return getAgeTier(bt.age);
-    case "priceTier":  return getPriceTier(bt.price);
-  }
-}
-
-const STYLE_ORDER = [
-  "Bourbon", "Wheated Bourbon", "High Rye Bourbon",
-  "Rye Whiskey", "Wheat Whiskey", "Tennessee Whiskey", "Blended American",
-];
-const AGE_ORDER = ["NAS", "Young (1–7yr)", "Standard (8–12yr)", "Aged (13–17yr)", "Very Old (18+yr)"];
-const PRICE_ORDER = ["Under $50", "$50–100", "$100–250", "$250+"];
-
-function canonicalOrder(groups: string[], mode: GroupMode): string[] {
-  let order: string[] = [];
-  if (mode === "style")     order = STYLE_ORDER;
-  if (mode === "ageTier")   order = AGE_ORDER;
-  if (mode === "priceTier") order = PRICE_ORDER;
-  if (order.length) {
-    const sorted = order.filter((g) => groups.includes(g));
-    const rest   = groups.filter((g) => !order.includes(g)).sort();
-    return [...sorted, ...rest];
-  }
-  return [...groups].sort();
-}
-
-function computeRadius(node: BubbleNode, mode: BubbleSizeMode): number {
-  if (mode === "uniform") return 12;
-  if (mode === "rating") {
-    const r = node.avgRating;
-    if (!r) return 10;
-    return d3.scaleSqrt().domain([0, 10]).range([6, 22]).clamp(true)(r);
-  }
-  // price
-  return d3.scaleSqrt().domain([0, 3500]).range([6, 24]).clamp(true)(node.price);
-}
 
 function getColorFn(
   mode: ColorMode,
@@ -235,13 +193,6 @@ function layoutCentroids(
     });
   }
   return map;
-}
-
-/** Escape text before it goes into the tooltip's HTML. */
-function esc(text: string | number | undefined | null): string {
-  return String(text ?? "").replace(/[&<>"']/g, (c) =>
-    c === "&" ? "&amp;" : c === "<" ? "&lt;" : c === ">" ? "&gt;" : c === '"' ? "&quot;" : "&#39;"
-  );
 }
 
 // Estimated radius of a packed cluster (for label positioning)
@@ -398,27 +349,7 @@ export default function BubbleChart({
   const showTooltip = useCallback((event: MouseEvent, d: BubbleNode) => {
     const tip = tooltipRef.current;
     if (!tip) return;
-    const r = ratingsRef.current[d.id];
-    const ratingLine = r
-      ? `<div style="color:var(--accent);margin-top:5px;font-family:Georgia,serif;font-size:13px;">★ ${r.avg.toFixed(1)} <span style="color:rgb(var(--ink-rgb) / 0.6);font-size:12px;">(${r.count} rating${r.count !== 1 ? "s" : ""})</span></div>`
-      : `<div style="color:var(--ink-muted);margin-top:5px;font-size:12px;">Not yet rated</div>`;
-    const ageStr = d.age ? `${d.age}yr` : "NAS";
-    const badges = [
-      d.source === "community" ? `<span style="color:rgb(var(--community-rgb));font-size:11px;border:1px solid rgb(var(--community-rgb) / 0.4);padding:1px 5px;border-radius:2px;">Community</span>` : "",
-      d.isNDP ? `<span style="color:rgb(var(--brown-rgb) / 0.85);font-size:11px;border:1px solid rgb(var(--brown-rgb) / 0.3);padding:1px 5px;border-radius:2px;">NDP</span>` : "",
-    ].filter(Boolean).join(" ");
-
-    tip.innerHTML = `
-      <div style="font-weight:700;font-size:14px;color:var(--ink);margin-bottom:2px;font-family:Georgia,serif;">${esc(d.name)}</div>
-      <div style="font-size:12px;color:rgb(var(--ink-rgb) / 0.6);margin-bottom:4px;">${esc(d.brandName)} · ${esc(d.subBrandName)}</div>
-      <div style="font-size:12.5px;color:rgb(var(--ink-rgb) / 0.8);">$${esc(d.price)} · ${esc(d.abv)}% ABV · ${esc(ageStr)}</div>
-      <div style="font-size:12px;color:rgb(var(--ink-rgb) / 0.6);text-transform:capitalize;">${esc(d.rarity)}</div>
-      ${ratingLine}
-      ${d.sourceDistillery ? `<div style="font-size:12px;color:var(--ink-muted);margin-top:3px;">Source: ${esc(d.sourceDistillery)}</div>` : ""}
-      ${d.description ? `<div style="font-size:12px;color:rgb(var(--ink-rgb) / 0.65);margin-top:6px;max-width:240px;line-height:1.45;">${esc(d.description.slice(0, 120))}${d.description.length > 120 ? "…" : ""}</div>` : ""}
-      ${badges ? `<div style="margin-top:6px;display:flex;gap:4px;">${badges}</div>` : ""}
-      <div style="font-size:11px;color:var(--ink-muted);margin-top:6px;">Click for details</div>
-    `;
+    tip.innerHTML = bottleTooltipHtml(d, ratingsRef.current[d.id]);
     tip.style.display = "block";
     tip.style.opacity = "1";
     moveTooltip(event);

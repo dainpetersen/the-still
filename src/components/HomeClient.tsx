@@ -32,6 +32,7 @@ import Logo from "@/components/Logo";
 import ThemeToggle from "@/components/ThemeToggle";
 import { sameRatings, type RatingMap } from "@/lib/ratings";
 import { useTheme } from "@/lib/theme";
+import { ratingColorDomain } from "@/lib/colorScales";
 
 const BubbleChart = dynamic(() => import("@/components/BubbleChart"), { ssr: false });
 const ValueMap = dynamic(() => import("@/components/ValueMap"), { ssr: false });
@@ -45,6 +46,12 @@ const AUTO_COLOR: Record<ViewMode, { mode: ScaleColorMode; note: string }> = {
   clusters: { mode: "price", note: "Auto: price, the catalog's own palette." },
   value: { mode: "rarity", note: "Auto: rarity. Price and rating already have an axis here." },
   treemap: { mode: "rarity", note: "Auto: rarity. Cell size already shows price." },
+};
+
+/** On the value map two of the colour measures already have an axis; say so when one is picked. */
+const VALUE_MAP_AXIS_NOTE: Partial<Record<ScaleColorMode, string>> = {
+  price: "Price is also the horizontal axis here, so colour repeats it.",
+  rating: "Rating is also the vertical axis here, so colour repeats it.",
 };
 
 /** What the bottle panel shows. Kept in state as one object so its identity is stable. */
@@ -181,6 +188,16 @@ export default function HomeClient({ children, initialRatings, initialBrands, in
   const prices = useMemo(
     () => displayBrands.flatMap((b) => b.subBrands.flatMap((sb) => sb.bottles.map((bt) => bt.price))),
     [displayBrands]
+  );
+
+  // Where the rated bottles on the chart actually sit, so rating colour is
+  // spread across that range instead of the mostly empty 1–10 scale.
+  const ratingDomain = useMemo(
+    () =>
+      ratingColorDomain(
+        displayBrands.flatMap((b) => b.subBrands.flatMap((sb) => sb.bottles.map((bt) => ratings[bt.id]?.avg ?? 0)))
+      ),
+    [displayBrands, ratings]
   );
 
   // ── Opening a bottle ──────────────────────────────────────────────────────
@@ -442,6 +459,7 @@ export default function HomeClient({ children, initialRatings, initialBrands, in
                   ratings={ratings}
                   theme={theme}
                   colorMode={colorMode}
+                  ratingDomain={ratingDomain}
                   groupMode={groupMode}
                   searchQuery={searchQuery}
                   onBottleClick={openBottleById}
@@ -454,6 +472,7 @@ export default function HomeClient({ children, initialRatings, initialBrands, in
                   ratings={ratings}
                   theme={theme}
                   colorMode={colorMode}
+                  ratingDomain={ratingDomain}
                   groupMode={groupMode}
                   sizeMode={sizeMode}
                   searchQuery={searchQuery}
@@ -464,6 +483,7 @@ export default function HomeClient({ children, initialRatings, initialBrands, in
                 <BubbleChart
                   brands={displayBrands}
                   colorMode={colorMode}
+                  ratingDomain={ratingDomain}
                   groupMode={groupMode}
                   sizeMode={sizeMode}
                   onBottleClick={(node) => openBottleById(node.id)}
@@ -557,19 +577,32 @@ export default function HomeClient({ children, initialRatings, initialBrands, in
             >
           <ViewControl viewMode={viewMode} onChange={handleViewChange} />
 
+          {/* Each control says what it does in the view that is showing. */}
           <GroupControl
             groupMode={groupMode}
             onChange={handleGroupModeChange}
-            hint={viewMode === "value" ? "Point at a bottle to light up the rest of its group." : undefined}
+            label={viewMode === "value" ? "Highlight by" : "Group by"}
+            hint={
+              viewMode === "value"
+                ? "Bottles keep their place on the map. Point at one to light up the rest of its group."
+                : undefined
+            }
           />
 
           {/* Size By */}
           <div>
             <p className="cc-mono-label mb-2">Size by</p>
             {viewMode === "value" ? (
-              <p className="cc-serif text-[12px] leading-snug" style={{ color: "var(--ink-muted)", fontStyle: "italic" }}>
-                A bigger bubble has more ratings behind it. Hollow ones have fewer than five.
-              </p>
+              <>
+                {/* The value map sizes bubbles its own way; there is nothing to pick. */}
+                <div className="cc-fixed" role="note" aria-label="Size is set by this view: number of ratings">
+                  <span>Number of ratings</span>
+                  <span className="cc-fixed-tag">Fixed</span>
+                </div>
+                <p className="cc-serif text-[12px] mt-2 leading-snug" style={{ color: "var(--ink-muted)", fontStyle: "italic" }}>
+                  Set by this view: a bigger bubble has more ratings behind it. Hollow ones have fewer than five.
+                </p>
+              </>
             ) : (
               <div className="cc-segments">
                 {(["price", "rating", "uniform"] as BubbleSizeMode[]).map((m) => (
@@ -586,6 +619,8 @@ export default function HomeClient({ children, initialRatings, initialBrands, in
             colorMode={colorMode}
             onChange={setColorChoice}
             autoNote={AUTO_COLOR[viewMode].note}
+            axisNote={viewMode === "value" ? VALUE_MAP_AXIS_NOTE[colorMode] : undefined}
+            ratingDomain={ratingDomain}
             prices={prices}
             theme={theme}
           />

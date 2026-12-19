@@ -205,6 +205,27 @@ a.cc-card:hover {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+/* A control the current view decides for itself: it shows the setting in the
+   place its options usually sit, stepped back, with nothing to press. */
+.cc-fixed {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  line-height: 1.25;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  padding: 8px 8px;
+  color: var(--ink-muted);
+  border: 1px dashed rgb(var(--ink-rgb) / 0.22);
+  cursor: default;
+}
+.cc-fixed-tag {
+  font-size: 10px;
+}
 /* Options side by side, sharing their inner rules. */
 .cc-segments {
   display: flex;

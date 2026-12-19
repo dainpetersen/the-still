@@ -34,6 +34,8 @@ interface Props {
   ratings: RatingMap;
   theme: ChartTheme;
   colorMode: ScaleColorMode;
+  /** The ratings the rating colours are spread across. */
+  ratingDomain?: [number, number];
   groupMode: GroupMode;
   sizeMode: BubbleSizeMode;
   searchQuery?: string;
@@ -158,7 +160,7 @@ function layoutTreemap(nodes: ChartNode[], groupMode: GroupMode, sizeMode: Bubbl
   return { width, height, groups };
 }
 
-export default function VoronoiTreemap({ brands, ratings, theme, colorMode, groupMode, sizeMode, searchQuery, onBottleClick }: Props) {
+export default function VoronoiTreemap({ brands, ratings, theme, colorMode, ratingDomain, groupMode, sizeMode, searchQuery, onBottleClick }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const tooltipRef = useRef<ChartTooltip | null>(null);
@@ -209,7 +211,7 @@ export default function VoronoiTreemap({ brands, ratings, theme, colorMode, grou
     () => (size ? layoutTreemap(nodes, groupMode, sizeMode, size.w, size.h) : null),
     [nodes, groupMode, sizeMode, size]
   );
-  const colorOf = useMemo(() => buildColorFn(colorMode, nodes, theme), [colorMode, nodes, theme]);
+  const colorOf = useMemo(() => buildColorFn(colorMode, nodes, theme, ratingDomain), [colorMode, nodes, theme, ratingDomain]);
 
   // ── Draw ───────────────────────────────────────────────────────────────────
   useEffect(() => {

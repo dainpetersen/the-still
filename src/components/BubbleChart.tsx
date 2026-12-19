@@ -66,6 +66,8 @@ interface Props {
   theme: ChartTheme;
   searchQuery?: string;
   distilleryColors?: Map<string, string>;
+  /** The ratings the rating colours are spread across. */
+  ratingDomain?: [number, number];
   /** Key of the currently-selected group label (distillery/style/etc) */
   selectedGroup?: string | null;
   /** Called when user clicks a label; null means "clear selection" */
@@ -79,9 +81,10 @@ function getColorFn(
   ratings: Record<string, { avg: number; count: number }>,
   priceScale: PriceScale,
   theme: ChartTheme,
-  distColors?: Map<string, string>
+  distColors?: Map<string, string>,
+  ratingDomain?: [number, number]
 ): (d: BubbleNode) => string {
-  const ratingScale = buildRatingScale(theme);
+  const ratingScale = buildRatingScale(theme, ratingDomain);
   const rarityScale = buildRarityScale(theme);
   const noData = chartPalette(theme).noData;
 
@@ -306,6 +309,7 @@ export default function BubbleChart({
   theme,
   searchQuery,
   distilleryColors,
+  ratingDomain,
   selectedGroup,
   onLabelClick,
 }: Props) {
@@ -334,6 +338,8 @@ export default function BubbleChart({
 
   const ratingsRef = useRef(ratings);
   ratingsRef.current = ratings;
+  const ratingDomainRef = useRef(ratingDomain);
+  ratingDomainRef.current = ratingDomain;
 
   const searchQueryRef = useRef(searchQuery);
   searchQueryRef.current = searchQuery;
@@ -462,7 +468,7 @@ export default function BubbleChart({
     const glowOpacity = isDistilleryMode ? 0.35 : 0;
 
     const priceScale = buildPriceScale(newNodes.map((n) => n.price), theme);
-    const colorFn = getColorFn(colorMode, ratingsRef.current, priceScale, theme, distColors);
+    const colorFn = getColorFn(colorMode, ratingsRef.current, priceScale, theme, distColors, ratingDomainRef.current);
     // Group labels: a distillery's own colour (made legible on this ground) or plain ink.
     const labelFill = (key: string) =>
       isDistilleryMode && distColors.has(key) ? readableLabelColor(distColors.get(key)!, theme) : "var(--ink)";

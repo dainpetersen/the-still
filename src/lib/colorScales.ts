@@ -14,7 +14,7 @@ interface ChartPalette {
   /** Cheapest → priciest. */
   price: string[];
   /** Lowest → highest rating. */
-  rating: [string, string];
+  rating: string[];
   /** Common → unicorn. */
   rarity: [string, string];
   /** Bubbles with no value in the current colour mode. */
@@ -32,14 +32,14 @@ interface ChartPalette {
 const PALETTES: Record<ChartTheme, ChartPalette> = {
   light: {
     price: ["#dcc27e", "#cf9440", "#8f3f14", "#2a0d02"],
-    rating: ["#c8b880", "#6b1200"],
+    rating: ["#d6c68e", "#a8521a", "#3a0900"],
     rarity: ["#ddd0b0", "#5c0a0a"],
     noData: "#c8bca0",
     ground: "#f0e8d8",
   },
   dark: {
     price: ["#8a6238", "#b8752c", "#e6a53c", "#ffe2a0"],
-    rating: ["#8a6238", "#ffc46b"],
+    rating: ["#8a6238", "#e09a34", "#fff0c4"],
     rarity: ["#7f7059", "#f08a45"],
     noData: "#4b4338",
     ground: "#15110c",
@@ -54,9 +54,28 @@ export function priceRamp(theme: ChartTheme): (t: number) => string {
   return d3.interpolateRgbBasis(PALETTES[theme].price);
 }
 
-export function ratingScale(theme: ChartTheme): (rating: number) => string {
-  const [low, high] = PALETTES[theme].rating;
-  return d3.scaleSequential(d3.interpolate(low, high)).domain([1, 10]);
+/** Rating colours run across the whole 1–10 scale unless told where the bottles actually sit. */
+export const FULL_RATING_DOMAIN: [number, number] = [1, 10];
+
+/**
+ * The stretch of the 1–10 scale the rating colours are spread across.
+ *
+ * Nearly every bottle averages between 5 and 9, so a ramp laid over 1–10
+ * paints the whole catalog in one narrow band of it. This returns the range
+ * holding the middle nine-tenths of the averages, widened to the nearest
+ * half point so it stays put as ratings trickle in. Anything outside takes
+ * the end colour.
+ */
+export function ratingColorDomain(averages: number[]): [number, number] {
+  const sorted = averages.filter((a) => a > 0).sort((a, b) => a - b);
+  if (sorted.length < 8) return FULL_RATING_DOMAIN;
+  const low = Math.floor((d3.quantileSorted(sorted, 0.05) ?? 1) * 2) / 2;
+  const high = Math.ceil((d3.quantileSorted(sorted, 0.95) ?? 10) * 2) / 2;
+  return high - low >= 1 ? [Math.max(1, low), Math.min(10, high)] : FULL_RATING_DOMAIN;
+}
+
+export function ratingScale(theme: ChartTheme, domain: [number, number] = FULL_RATING_DOMAIN): (rating: number) => string {
+  return d3.scaleSequential(d3.interpolateRgbBasis(PALETTES[theme].rating)).domain(domain).clamp(true);
 }
 
 export function rarityScale(theme: ChartTheme): (score: number) => string {

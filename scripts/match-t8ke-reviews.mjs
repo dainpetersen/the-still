@@ -5,11 +5,14 @@
  * bottle IDs, then outputs a clean CSV ready for import-reddit-ratings.mjs.
  *
  * Usage:
- *   node scripts/match-t8ke-reviews.mjs [path/to/reviews.csv]
+ *   node scripts/match-t8ke-reviews.mjs [path/to/reviews.csv] [--since YYYY-MM-DD] [--out dir]
+ *
+ *   --since   only reviews posted after this day (for topping up an earlier import)
+ *   --out     where to write the two files below (default: scripts/)
  *
  * Outputs:
- *   scripts/t8ke-matched.csv      — rows with confident bottle_id matches
- *   scripts/t8ke-unmatched.csv    — rows that didn't match (for manual review)
+ *   t8ke-matched.csv      — rows with confident bottle_id matches
+ *   t8ke-unmatched.csv    — rows that didn't match (for manual review)
  *
  * The output CSV uses the same schema as reddit-reviews-clean.csv so the
  * existing import-reddit-ratings.mjs script can ingest it directly.
@@ -182,6 +185,39 @@ function loadBottles() {
   return bottles;
 }
 
+// ── 4b. Age and year guards ───────────────────────────────────────────────────
+// Similarity alone sends a review of a bottle we don't list to its nearest
+// sibling: every "Russell's Reserve 13 Year" review once landed on the 10 Year.
+// A candidate is ruled out when its age statement, vintage or release year
+// disagrees with the review's.
+function ageIn(text) {
+  const m = norm(text).match(/\b(\d{1,2}) ?(?:year|yr|yo)\b/);
+  return m ? Number(m[1]) : null;
+}
+function yearsIn(text) {
+  return new Set((norm(text).match(/\b(?:19|20)\d{2}\b/g) ?? []).map(Number));
+}
+function releaseYearOf(bottleName) {
+  const m = bottleName.match(/\((20\d{2})\)\s*$/);
+  return m ? Number(m[1]) : null;
+}
+function ruledOut(bottleName, row, label, variant) {
+  const rowAge = ageIn(`${label} ${variant}`) ?? (Number(row["AGE"]) || null);
+  const bottleAge = ageIn(bottleName);
+  if (rowAge != null && bottleAge != null && rowAge !== bottleAge) return true;
+  // An age statement in the label needs a bottle that carries one.
+  if (ageIn(label) != null && bottleAge == null) return true;
+
+  // A vintage in the label ("2002", "1998") must be in the bottle's name.
+  const bottleYears = yearsIn(bottleName);
+  for (const y of yearsIn(label)) if (!bottleYears.has(y)) return true;
+
+  // "Something (2026)" is one year's release: only that year's reviews belong.
+  const releaseYear = releaseYearOf(bottleName);
+  if (releaseYear != null && Number(row["RELEASE YEAR"]) !== releaseYear) return true;
+  return false;
+}
+
 // ── 5. Extract Reddit post ID from link HTML ──────────────────────────────────
 function extractPostId(link) {
   if (!link) return null;
@@ -191,9 +227,14 @@ function extractPostId(link) {
 
 // ── 6. Main ───────────────────────────────────────────────────────────────────
 function main() {
-  const csvPath = process.argv[2] ?? path.join(
-    process.env.HOME, "Downloads", "reviews.csv"
-  );
+  const args = process.argv.slice(2);
+  const flag = (name) => {
+    const i = args.indexOf(name);
+    return i === -1 ? null : args.splice(i, 2)[1];
+  };
+  const since  = flag("--since");
+  const outDir = flag("--out") ?? __dirname;
+  const csvPath = args[0] ?? path.join(process.env.HOME, "Downloads", "reviews.csv");
 
   if (!fs.existsSync(csvPath)) {
     console.error(`✗ File not found: ${csvPath}`);
@@ -204,7 +245,9 @@ function main() {
   const rows = parseCsv(fs.readFileSync(csvPath, "utf8"));
   console.log(`  ${rows.length} total rows`);
 
-  const scoredRows = rows.filter((r) => r["T8KE SCORE"] != null);
+  const dated = since ? rows.filter((r) => (r["DATE"] || "") > since) : rows;
+  if (since) console.log(`  ${dated.length} rows posted after ${since}`);
+  const scoredRows = dated.filter((r) => r["T8KE SCORE"] != null);
   console.log(`  ${scoredRows.length} rows with T8KE SCORE`);
 
   const bottles = loadBottles();
@@ -225,7 +268,8 @@ function main() {
   for (const row of scoredRows) {
     const csvBrand   = (row["BRAND"]   || "").trim();
     const csvLabel   = (row["LABEL"]   || "").trim();
-    const csvVariant = (row["VARIANT"] || "").trim();
+    // The archive renamed this column from VARIANT to EXPRESSION during 2026.
+    const csvVariant = (row["EXPRESSION"] || row["VARIANT"] || "").trim();
     const score      = parseFloat(row["T8KE SCORE"]);
     if (isNaN(score)) { unmatched.push({ ...row, match_reason: "non-numeric score" }); continue; }
 
@@ -258,9 +302,14 @@ function main() {
     const searchStr = [csvBrand, csvLabel, csvVariant].filter(Boolean).join(" ");
 
     // Only compare bottles that start with the anchor prefix
-    const candidates = bottleList.filter((b) => b.id.startsWith(anchor));
-    if (candidates.length === 0) {
+    const inBrand = bottleList.filter((b) => b.id.startsWith(anchor));
+    if (inBrand.length === 0) {
       unmatched.push({ ...row, match_reason: `no bottles with prefix '${anchor}'` });
+      continue;
+    }
+    const candidates = inBrand.filter((b) => !ruledOut(b.name, row, csvLabel, csvVariant));
+    if (candidates.length === 0) {
+      unmatched.push({ ...row, match_reason: "age or year matches no bottle of this brand" });
       continue;
     }
 
@@ -273,6 +322,8 @@ function main() {
       for (const t of labelTokens) {
         if (tokens(b.name).has(t)) sim += 0.08;
       }
+      // A release-year bottle that survived the guard is this review's year.
+      if (releaseYearOf(b.name) != null) sim += 0.3;
       if (sim > bestScore) { bestScore = sim; best = b; }
     }
 
@@ -314,7 +365,7 @@ function main() {
   });
 
   // ── Write matched CSV ──────────────────────────────────────────────────────
-  const matchedPath = path.join(__dirname, "t8ke-matched.csv");
+  const matchedPath = path.join(outDir, "t8ke-matched.csv");
   const headers = Object.keys(deduped[0] ?? matched[0] ?? {});
   const toCsv = (rows) =>
     [headers.join(","), ...rows.map((r) =>
@@ -327,7 +378,7 @@ function main() {
   fs.writeFileSync(matchedPath, toCsv(deduped));
 
   // ── Write unmatched CSV ────────────────────────────────────────────────────
-  const unmatchedPath = path.join(__dirname, "t8ke-unmatched.csv");
+  const unmatchedPath = path.join(outDir, "t8ke-unmatched.csv");
   if (unmatched.length > 0) {
     const uHeaders = Object.keys(unmatched[0]);
     const uCsv = [uHeaders.join(","), ...unmatched.map((r) =>

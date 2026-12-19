@@ -53,7 +53,7 @@ function article(word: string): string {
 }
 
 function styleNoun(entry: BottleEntry): string {
-  return entry.bottle.style ? entry.bottle.style.toLowerCase().replace("american", "American").replace("tennessee", "Tennessee") : "American whiskey";
+  return entry.bottle.style ? entry.bottle.style.toLowerCase().replace("american", "American").replace("tennessee", "Tennessee").replace("canadian", "Canadian") : "American whiskey";
 }
 
 function median(values: number[]): number | undefined {
@@ -74,7 +74,7 @@ function summarize(entry: BottleEntry): string {
       : "";
   const strength = bottle.abv > 0 ? ` It is bottled at ${proofOf(bottle.abv)} proof (${bottle.abv}% ABV)` : "";
   const age = bottle.age
-    ? `${strength ? " and" : " It"} carries a ${bottle.age}-year age statement.`
+    ? `${strength ? " and" : " It"} carries ${/^(8|11|18)/.test(String(bottle.age)) ? "an" : "a"} ${bottle.age}-year age statement.`
     : strength
       ? " with no age statement."
       : "";

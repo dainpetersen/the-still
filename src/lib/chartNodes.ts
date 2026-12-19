@@ -58,6 +58,7 @@ export function groupKeyOf(node: ChartNode, mode: GroupMode): string {
 const STYLE_ORDER = [
   "Bourbon", "Wheated Bourbon", "High Rye Bourbon",
   "Rye Whiskey", "Wheat Whiskey", "Tennessee Whiskey", "Blended American",
+  "American Single Malt", "Canadian Whisky",
 ];
 const AGE_ORDER = ["NAS", "Young (1–7yr)", "Standard (8–12yr)", "Aged (13–17yr)", "Very Old (18+yr)"];
 const PRICE_ORDER = ["Under $50", "$50–100", "$100–250", "$250+"];

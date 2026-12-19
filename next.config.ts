@@ -1,6 +1,12 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  async redirects() {
+    return [
+      // Stagg used to be one entry for every batch; it is now one per release year.
+      { source: "/bottles/stagg-jr", destination: "/bottles/stagg-2026", permanent: false },
+    ];
+  },
   images: {
     remotePatterns: [
       // Existing

@@ -14,7 +14,8 @@ export type WhiskeyStyle =
   | "Wheat Whiskey"
   | "Tennessee Whiskey"
   | "Blended American"
-  | "American Single Malt";
+  | "American Single Malt"
+  | "Canadian Whisky";
 
 // Treemap grouping modes
 export type GroupMode = "distillery" | "style" | "state" | "ageTier" | "priceTier";

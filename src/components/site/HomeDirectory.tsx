@@ -14,6 +14,7 @@ const STYLE_ORDER: WhiskeyStyle[] = [
   "Wheat Whiskey",
   "American Single Malt",
   "Blended American",
+  "Canadian Whisky",
 ];
 
 /** Ceiling for the "best value" list, in dollars. */

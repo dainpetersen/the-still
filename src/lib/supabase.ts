@@ -28,7 +28,7 @@ function getClient(): SupabaseClient | null {
 // which satisfies all our `using (true)` SELECT policies.
 let _anonClient: SupabaseClient | null = null;
 
-function getAnonClient(): SupabaseClient | null {
+export function getAnonClient(): SupabaseClient | null {
   if (_anonClient) return _anonClient;
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;

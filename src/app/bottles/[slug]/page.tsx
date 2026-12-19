@@ -12,11 +12,14 @@ import {
   type BottleEntry,
   type Catalog,
 } from "@/lib/catalog";
-import { OG_IMAGES, absoluteUrl } from "@/lib/site";
+import { OG_IMAGES, REVIEW_AUTHOR, absoluteUrl } from "@/lib/site";
+import { fetchPublishedReview } from "@/lib/reviews";
+import { overallScore, paragraphs } from "@/types/review";
 import SiteHeader from "@/components/site/SiteHeader";
 import SiteFooter from "@/components/site/SiteFooter";
 import Breadcrumbs from "@/components/site/Breadcrumbs";
 import RatingBadge from "@/components/site/RatingBadge";
+import ReviewSection from "@/components/review/ReviewSection";
 
 // Rebuild each page at most hourly so new ratings and catalog edits show up
 // without a deploy; bottles added after the build render on first request.
@@ -137,10 +140,29 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     bottle.price > 0 ? `$${bottle.price.toLocaleString("en-US")} MSRP` : null,
     rating && rating.count >= MIN_RATINGS_TO_RANK ? `rated ${rating.avg.toFixed(1)}/10 from ${rating.count} ratings` : null,
   ].filter(Boolean);
-  const description = `${bottle.name} from ${brand.name}: ${facts.join(", ")}. Tasting notes, rarity, and similar ${styleNoun(entry)} bottles.`;
   // Search results cut titles at roughly 60 characters, so long names stand alone.
   const name = qualifiedName(entry);
-  const title = name.length <= 42 ? `${name} — Proof, Price & Rating` : name;
+
+  // A reviewed bottle leads with the review: that is what people search for.
+  const review = await fetchPublishedReview(bottle.id);
+  const overall = review ? overallScore(review.scores) : null;
+  const description = review
+    ? `${review.headline.trim().replace(/[.!?]*$/, ".")}${overall != null ? ` Scored ${overall.toFixed(1)}/10` : " Reviewed"} for nose, palate, finish and complexity, with a flavor profile and value rating. ${facts.slice(0, 3).join(", ")}.`
+    : `${bottle.name} from ${brand.name}: ${facts.join(", ")}. Tasting notes, rarity, and similar ${styleNoun(entry)} bottles.`;
+  // "Eagle Rare 10 Year Review" is the search; the producer follows when the
+  // bottle's own name doesn't say who makes it and there is room for it.
+  const reviewTitle = `${bottle.name} Review`;
+  const title = review
+    ? name !== bottle.name
+      ? reviewTitle.length + brand.name.length <= 44
+        ? `${reviewTitle} — ${brand.name}`
+        : reviewTitle
+      : reviewTitle.length <= 30
+        ? `${reviewTitle} — Scores & Flavor`
+        : reviewTitle
+    : name.length <= 42
+      ? `${name} — Proof, Price & Rating`
+      : name;
 
   return {
     title,
@@ -219,6 +241,34 @@ export default async function BottlePage({ params }: Params) {
 
   const explorerHref = `/?q=${encodeURIComponent(bottle.name)}`;
 
+  const review = await fetchPublishedReview(bottle.id);
+  const overall = review ? overallScore(review.scores) : null;
+  // Search markup for the review only. The community average is deliberately
+  // left out: most of those ratings are imported from Reddit, and Google only
+  // accepts aggregate ratings a site collected from its own visitors.
+  const reviewJsonLd =
+    review && overall != null
+      ? {
+          "@context": "https://schema.org",
+          "@type": "Product",
+          name: qualifiedName(entry),
+          url: absoluteUrl(entry.path),
+          category: bottle.style ?? "American whiskey",
+          brand: { "@type": "Brand", name: brand.name },
+          description: review.headline.trim(),
+          review: {
+            "@type": "Review",
+            name: `${qualifiedName(entry)} review`,
+            author: { "@type": "Organization", name: REVIEW_AUTHOR, url: absoluteUrl("/") },
+            publisher: { "@type": "Organization", name: REVIEW_AUTHOR },
+            ...(review.publishedAt ? { datePublished: review.publishedAt.slice(0, 10) } : {}),
+            dateModified: review.updatedAt.slice(0, 10),
+            reviewBody: paragraphs(review.body).join(" ").slice(0, 600),
+            reviewRating: { "@type": "Rating", ratingValue: overall, bestRating: 10, worstRating: 1 },
+          },
+        }
+      : null;
+
   return (
     <div className="min-h-screen" style={{ background: "var(--bg)", color: "var(--ink)" }}>
       <SiteHeader />
@@ -232,6 +282,10 @@ export default async function BottlePage({ params }: Params) {
             { name: bottle.name },
           ]}
         />
+
+        {reviewJsonLd && (
+          <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(reviewJsonLd) }} />
+        )}
 
         <article>
           <header className="pb-8" style={{ borderBottom: "1px solid rgb(var(--ink-rgb) / 0.15)" }}>
@@ -255,8 +309,14 @@ export default async function BottlePage({ params }: Params) {
                 {summarize(entry)}
               </p>
 
+              {review && (
+                <div className="mt-10">
+                  <ReviewSection review={review} publishedAt={review.publishedAt} />
+                </div>
+              )}
+
               {bottle.description && (
-                <section className="mt-8">
+                <section className={review ? "mt-10" : "mt-8"}>
                   <h2 className="cc-mono-label">Tasting notes</h2>
                   <p className="cc-serif mt-2 text-[18px] leading-[1.65]" style={{ fontStyle: "italic", color: "rgb(var(--ink-rgb) / 0.8)" }}>
                     {bottle.description}

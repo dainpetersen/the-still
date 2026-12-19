@@ -235,3 +235,42 @@ $$;
 -- The explorer's anonymous client (no JWT) calls this over PostgREST; make
 -- sure the public read roles can execute it.
 grant execute on function public.bottle_rating_summary() to anon, authenticated;
+
+
+-- ── Reviews ───────────────────────────────────────────────────────
+-- Common Cask's own bottle reviews, written in /admin/reviews. One per
+-- bottle. Scores are 1–10 in half points; flavor holds seven 0–5 intensities
+-- ({"sweet":4,"fruit":2,"spice":3,"oak":4,"grain":2,"floral":1,"heat":3}).
+-- Drafts are only readable with the service role key; the public can read
+-- a review once it is published.
+create table if not exists public.reviews (
+  id               uuid primary key default gen_random_uuid(),
+  bottle_id        text        not null unique,
+  status           text        not null default 'draft'
+                   check (status in ('draft', 'published')),
+  headline         text        not null default '',
+  body             text        not null default '',
+  nose_notes       text        not null default '',
+  palate_notes     text        not null default '',
+  finish_notes     text        not null default '',
+  nose_score       numeric(3,1) check (nose_score between 1 and 10),
+  palate_score     numeric(3,1) check (palate_score between 1 and 10),
+  finish_score     numeric(3,1) check (finish_score between 1 and 10),
+  complexity_score numeric(3,1) check (complexity_score between 1 and 10),
+  value_score      numeric(3,1) check (value_score between 1 and 10),
+  flavor           jsonb       not null default '{}'::jsonb,
+  price_paid       numeric,
+  batch            text        not null default '',
+  tasted_on        date,
+  published_at     timestamptz,
+  created_at       timestamptz not null default now(),
+  updated_at       timestamptz not null default now()
+);
+
+alter table public.reviews enable row level security;
+
+drop policy if exists "Published reviews are public" on public.reviews;
+create policy "Published reviews are public"
+  on public.reviews for select using (status = 'published');
+
+notify pgrst, 'reload schema';

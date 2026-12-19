@@ -1,7 +1,9 @@
 import Link from "next/link";
+import { countPublishedReviews } from "@/lib/reviews";
 
 /** `wide` matches the home page, which runs edge to edge under the explorer. */
-export default function SiteFooter({ wide = false }: { wide?: boolean }) {
+export default async function SiteFooter({ wide = false }: { wide?: boolean }) {
+  const hasReviews = (await countPublishedReviews()) > 0;
   return (
     <footer
       className={wide ? "" : "mt-16"}
@@ -16,6 +18,7 @@ export default function SiteFooter({ wide = false }: { wide?: boolean }) {
         <nav aria-label="Footer" className="sm:ml-auto flex gap-5">
           <Link href="/" className="cc-link">Explorer</Link>
           <Link href="/brands" className="cc-link">All distilleries</Link>
+          {hasReviews && <Link href="/reviews" className="cc-link">Reviews</Link>}
           <Link href="/about" className="cc-link">About &amp; ratings</Link>
         </nav>
       </div>

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { fetchPendingSubmissions, fetchReviewedSubmissions } from "@/lib/supabase";
 import { RELEASE_WATCH_SESSION, Submission, SubmissionData } from "@/types/whiskey";
 import AdminActions from "./AdminActions";
@@ -150,6 +151,13 @@ export default async function AdminPage() {
           <span className="text-xs text-gray-500">
             {pending.length} pending · {approved.length} approved · {rejected.length} rejected
           </span>
+          <Link
+            href="/admin/reviews"
+            className="text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors"
+            style={{ background: "rgba(245,158,11,0.12)", border: "1px solid rgba(245,158,11,0.4)", color: "#f59e0b" }}
+          >
+            Reviews
+          </Link>
           <a
             href="/"
             className="text-xs px-3 py-1.5 rounded-lg transition-colors"

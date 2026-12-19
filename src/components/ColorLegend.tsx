@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import * as d3 from "d3";
 import type { ColorChoice } from "@/types/whiskey";
 import type { ScaleColorMode } from "@/lib/chartNodes";
-import { buildPriceScale, chartPalette, priceRamp, type ChartTheme } from "@/lib/colorScales";
+import { buildPriceScale, chartPalette, FULL_RATING_DOMAIN, priceRamp, type ChartTheme } from "@/lib/colorScales";
 
 interface Props {
   /** What the reader picked: a measure, or "auto". */
@@ -14,6 +14,10 @@ interface Props {
   onChange: (choice: ColorChoice) => void;
   /** Said under the options while "auto" is picked: why this view shows what it shows. */
   autoNote: string;
+  /** Said when the measure picked is one the view already shows on an axis. */
+  axisNote?: string;
+  /** The ratings the rating colours are spread across; the bar is labelled with its ends. */
+  ratingDomain?: [number, number];
   /** Prices of the bottles on the chart — the price colours are ranked from these. */
   prices: number[];
   /** Which theme is showing; the chart's colours differ between them. */
@@ -89,9 +93,22 @@ function PriceLegend({ prices, theme }: { prices: number[]; theme: ChartTheme })
   );
 }
 
-function RangeLegend({ colorMode, theme }: { colorMode: "rating" | "rarity"; theme: ChartTheme }) {
+function RangeLegend({
+  colorMode,
+  theme,
+  ratingDomain = FULL_RATING_DOMAIN,
+}: {
+  colorMode: "rating" | "rarity";
+  theme: ChartTheme;
+  ratingDomain?: [number, number];
+}) {
   const stops = chartPalette(theme)[colorMode];
-  const [min, max] = colorMode === "rating" ? ["1", "10"] : ["Common", "Unicorn"];
+  const [low, high] = ratingDomain;
+  // The ends of the bar are open: everything past them takes the end colour.
+  const [min, max] =
+    colorMode === "rating"
+      ? [low > 1 ? `${low} or lower` : "1", high < 10 ? `${high} or higher` : "10"]
+      : ["Common", "Unicorn"];
 
   return (
     <div className="mt-3">
@@ -105,7 +122,7 @@ function RangeLegend({ colorMode, theme }: { colorMode: "rating" | "rarity"; the
   );
 }
 
-export default function ColorLegend({ choice, colorMode, onChange, autoNote, prices, theme }: Props) {
+export default function ColorLegend({ choice, colorMode, onChange, autoNote, axisNote, ratingDomain, prices, theme }: Props) {
   return (
     <div className="select-none">
       <p className="cc-mono-label mb-2">Color by</p>
@@ -119,8 +136,9 @@ export default function ColorLegend({ choice, colorMode, onChange, autoNote, pri
       </div>
 
       {colorMode === "price" && <PriceLegend prices={prices} theme={theme} />}
-      {(colorMode === "rating" || colorMode === "rarity") && <RangeLegend colorMode={colorMode} theme={theme} />}
+      {(colorMode === "rating" || colorMode === "rarity") && <RangeLegend colorMode={colorMode} theme={theme} ratingDomain={ratingDomain} />}
       {choice === "auto" && <Note>{autoNote}</Note>}
+      {choice !== "auto" && axisNote && <Note>{axisNote}</Note>}
     </div>
   );
 }

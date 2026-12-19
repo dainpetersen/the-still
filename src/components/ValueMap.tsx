@@ -34,6 +34,8 @@ interface Props {
   ratings: RatingMap;
   theme: ChartTheme;
   colorMode: ScaleColorMode;
+  /** The ratings the rating colours are spread across. */
+  ratingDomain?: [number, number];
   /** Hovering a bottle lights up the rest of its group. */
   groupMode: GroupMode;
   searchQuery?: string;
@@ -169,7 +171,7 @@ function layoutValueMap(nodes: ChartNode[], width: number, height: number): Layo
   };
 }
 
-export default function ValueMap({ brands, ratings, theme, colorMode, groupMode, searchQuery, onBottleClick, from }: Props) {
+export default function ValueMap({ brands, ratings, theme, colorMode, ratingDomain, groupMode, searchQuery, onBottleClick, from }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const tooltipRef = useRef<ChartTooltip | null>(null);
@@ -214,7 +216,7 @@ export default function ValueMap({ brands, ratings, theme, colorMode, groupMode,
   const nodes = useMemo(() => buildChartNodes(brands, ratings), [brands, ratings]);
   const layout = useMemo(() => (size ? layoutValueMap(nodes, size.w, size.h) : null), [nodes, size]);
   const groupOf = useMemo(() => new Map(nodes.map((n) => [n.id, groupKeyOf(n, groupMode)])), [nodes, groupMode]);
-  const colorOf = useMemo(() => buildColorFn(colorMode, nodes, theme), [colorMode, nodes, theme]);
+  const colorOf = useMemo(() => buildColorFn(colorMode, nodes, theme, ratingDomain), [colorMode, nodes, theme, ratingDomain]);
 
   // ── Draw ───────────────────────────────────────────────────────────────────
   useEffect(() => {

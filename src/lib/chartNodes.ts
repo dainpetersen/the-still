@@ -141,7 +141,9 @@ export type ScaleColorMode = Exclude<ColorMode, "brand">;
 export function buildColorFn(
   mode: ScaleColorMode,
   nodes: ChartNode[],
-  theme: ChartTheme
+  theme: ChartTheme,
+  /** The ratings the colours are spread across; see ratingColorDomain. */
+  ratingDomain?: [number, number]
 ): (node: ChartNode) => string {
   if (mode === "price") {
     const scale = buildPriceScale(nodes.map((n) => n.price), theme);
@@ -151,7 +153,7 @@ export function buildColorFn(
     const scale = rarityScale(theme);
     return (n) => scale(n.rarityScore ?? 0);
   }
-  const scale = ratingScale(theme);
+  const scale = ratingScale(theme, ratingDomain);
   const noData = chartPalette(theme).noData;
   return (n) => (n.avgRating ? scale(n.avgRating) : noData);
 }

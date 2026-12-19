@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { Brand } from "@/types/whiskey";
 import { MIN_RATINGS_TO_RANK, byRating, isRanked, type Rating, type RatingMap } from "@/lib/ratings";
 
@@ -25,6 +26,8 @@ interface Props {
   onSearchChange: (q: string) => void;
   /** Open a bottle's details. */
   onSelect: (bottleId: string) => void;
+  /** Link to Common Cask's own reviews, once one is published. */
+  hasReviews?: boolean;
 }
 
 const PAGE = 40;
@@ -63,7 +66,7 @@ function compare(sort: SortKey): (a: Row, b: Row) => number {
  * chart needs hover and room to breathe; on a phone it was a column of
  * unlabelled dots.)
  */
-export default function MobileBottleList({ brands, ratings, searchQuery, onSearchChange, onSelect }: Props) {
+export default function MobileBottleList({ brands, ratings, searchQuery, onSearchChange, onSelect, hasReviews = false }: Props) {
   const [sort, setSort] = useState<SortKey>("rating");
   const [style, setStyle] = useState<string | null>(null);
   const [shown, setShown] = useState(PAGE);
@@ -179,11 +182,18 @@ export default function MobileBottleList({ brands, ratings, searchQuery, onSearc
         </div>
       </div>
 
-      <p className="px-4 pt-3 text-[13px]" style={{ color: MUTED }} aria-live="polite">
-        {visible.length.toLocaleString("en-US")} {visible.length === 1 ? "bottle" : "bottles"}
-        {filtered ? " match" : ""}
-        {sort === "rating" ? ` · ranked bottles have ${MIN_RATINGS_TO_RANK}+ ratings` : ""}
-      </p>
+      <div className="px-4 pt-3 flex items-baseline gap-3 text-[13px]">
+        <p className="min-w-0" style={{ color: MUTED }} aria-live="polite">
+          {visible.length.toLocaleString("en-US")} {visible.length === 1 ? "bottle" : "bottles"}
+          {filtered ? " match" : ""}
+          {sort === "rating" ? ` · ranked bottles have ${MIN_RATINGS_TO_RANK}+ ratings` : ""}
+        </p>
+        {hasReviews && (
+          <Link href="/reviews" className="cc-link sm:hidden ml-auto flex-shrink-0" style={{ color: "var(--accent)" }}>
+            Our reviews →
+          </Link>
+        )}
+      </div>
 
       {visible.length === 0 ? (
         <p className="px-4 py-10 text-[15px]" style={{ color: MUTED, fontFamily: "Georgia,serif", fontStyle: "italic" }}>

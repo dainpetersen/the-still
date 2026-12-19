@@ -73,9 +73,11 @@ interface Props {
   initialBrands?: Brand[];
   /** Approved community bottle submissions as of the server render. */
   initialCommunityCount?: number;
+  /** Whether any review is published, which decides if the header links to them. */
+  hasReviews?: boolean;
 }
 
-export default function HomeClient({ children, initialRatings, initialBrands, initialCommunityCount }: Props) {
+export default function HomeClient({ children, initialRatings, initialBrands, initialCommunityCount, hasReviews = false }: Props) {
   const [viewMode, setViewMode]     = useState<ViewMode>("value");
   const [colorChoice, setColorChoice] = useState<ColorChoice>("auto");
   const [groupMode, setGroupMode]   = useState<GroupMode>("distillery");
@@ -316,6 +318,12 @@ export default function HomeClient({ children, initialRatings, initialBrands, in
         </div>
 
         <div className="ml-auto flex items-center gap-3">
+          {/* A phone's header has no room for it; the bottle list links there instead. */}
+          {hasReviews && (
+            <Link href="/reviews" className="cc-link text-[13px] mr-1 hidden sm:inline" style={{ textDecoration: "none" }}>
+              Reviews
+            </Link>
+          )}
           <ThemeToggle />
 
           {/* Auth control */}
@@ -405,6 +413,7 @@ export default function HomeClient({ children, initialRatings, initialBrands, in
           searchQuery={searchQuery}
           onSearchChange={(q) => { setSearchQuery(q); setSelectedGroup(null); }}
           onSelect={openBottleById}
+          hasReviews={hasReviews}
         />
       </div>
 

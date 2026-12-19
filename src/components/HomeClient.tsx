@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import type { User } from "@supabase/supabase-js";
@@ -16,10 +16,12 @@ import {
 import { mergeApprovedSubmissions } from "@/lib/mergeSubmissions";
 import { mergeCatalog } from "@/lib/mergeCatalog";
 import { buildDistilleryColors } from "@/lib/distilleryColors";
-import { Brand, ColorMode, GroupMode, BubbleSizeMode, Profile } from "@/types/whiskey";
+import { Brand, ColorChoice, GroupMode, BubbleSizeMode, Profile, ViewMode } from "@/types/whiskey";
+import { captureBubblePositions, type BubblePositions, type ScaleColorMode } from "@/lib/chartNodes";
 
 import ColorLegend from "@/components/ColorLegend";
 import GroupControl from "@/components/GroupControl";
+import ViewControl from "@/components/ViewControl";
 import RatingModal from "@/components/RatingModal";
 import SubmissionModal from "@/components/SubmissionModal";
 import AuthModal from "@/components/AuthModal";
@@ -32,6 +34,18 @@ import { sameRatings, type RatingMap } from "@/lib/ratings";
 import { useTheme } from "@/lib/theme";
 
 const BubbleChart = dynamic(() => import("@/components/BubbleChart"), { ssr: false });
+const ValueMap = dynamic(() => import("@/components/ValueMap"), { ssr: false });
+const VoronoiTreemap = dynamic(() => import("@/components/VoronoiTreemap"), { ssr: false });
+
+/**
+ * What "Color by: Auto" shows in each view, and why. Colour goes to whatever
+ * the view isn't already showing some other way.
+ */
+const AUTO_COLOR: Record<ViewMode, { mode: ScaleColorMode; note: string }> = {
+  clusters: { mode: "price", note: "Auto: price, the catalog's own palette." },
+  value: { mode: "rarity", note: "Auto: rarity. Price and rating already have an axis here." },
+  treemap: { mode: "rarity", note: "Auto: rarity. Cell size already shows price." },
+};
 
 /** What the bottle panel shows. Kept in state as one object so its identity is stable. */
 interface BottleInfo {
@@ -62,7 +76,8 @@ interface Props {
 }
 
 export default function HomeClient({ children, initialRatings, initialBrands, initialCommunityCount }: Props) {
-  const [colorMode, setColorMode]   = useState<ColorMode>("price");
+  const [viewMode, setViewMode]     = useState<ViewMode>("clusters");
+  const [colorChoice, setColorChoice] = useState<ColorChoice>("auto");
   const [groupMode, setGroupMode]   = useState<GroupMode>("distillery");
   const [sizeMode,  setSizeMode]    = useState<BubbleSizeMode>("price");
   const [searchQuery, setSearchQuery] = useState("");
@@ -106,6 +121,20 @@ export default function HomeClient({ children, initialRatings, initialBrands, in
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (q) setSearchQuery(q.slice(0, 80));
   }, []);
+
+  // ── Switching view ────────────────────────────────────────────────────────
+  // The value map starts its bubbles where the clusters left them, so the
+  // switch reads as the same bottles travelling to new places.
+  const chartRef = useRef<HTMLDivElement>(null);
+  const [travelFrom, setTravelFrom] = useState<BubblePositions | null>(null);
+  const handleViewChange = useCallback((next: ViewMode) => {
+    setTravelFrom(next === "value" && chartRef.current ? captureBubblePositions(chartRef.current) : null);
+    setViewMode(next);
+    // A zoomed-in distillery only exists in the clusters.
+    setSelectedGroup(null);
+  }, []);
+
+  const colorMode: ScaleColorMode = colorChoice === "auto" ? AUTO_COLOR[viewMode].mode : colorChoice;
 
   const handleGroupModeChange = useCallback((mode: GroupMode) => {
     setGroupMode(mode);
@@ -360,16 +389,9 @@ export default function HomeClient({ children, initialRatings, initialBrands, in
           ) : (
             <button
               onClick={() => setShowAuth(true)}
-              className="px-3 py-1.5 rounded-sm text-[13px] font-semibold transition-all"
-              style={{
-                border: "1px solid rgb(var(--ink-rgb) / 0.3)",
-                color: "rgb(var(--ink-rgb) / 0.7)",
-                background: "transparent",
-              }}
-              onMouseEnter={(e) => (e.currentTarget.style.background = "rgb(var(--ink-rgb) / 0.06)")}
-              onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+              className="cc-choice"
             >
-              Sign In
+              Sign in
             </button>
           )}
         </div>
@@ -386,8 +408,11 @@ export default function HomeClient({ children, initialRatings, initialBrands, in
         />
       </div>
 
-      {/* ── Wider screens: leaderboard + bubble chart + sidebar, one viewport tall ── */}
-      <div className="hidden md:flex" style={{ height: "calc(100vh - 52px)" }}>
+      {/* ── Wider screens: leaderboard + bubble chart + sidebar ──
+          Deliberately a little short of one viewport: the section links and the
+          first line of the page below stay visible at the bottom of the screen,
+          so it is obvious there is more to scroll to. */}
+      <div className="hidden md:flex" style={{ height: "max(520px, calc(100vh - 52px - 100px))" }}>
             {/* Left leaderboard panel */}
             <div className="w-60 flex-shrink-0 hidden lg:block">
               <TopRatedLeaderboard
@@ -401,8 +426,32 @@ export default function HomeClient({ children, initialRatings, initialBrands, in
             </div>
 
             {/* Visualization */}
-            <div className="flex-1 relative min-h-0">
-              {isWide && (
+            <div ref={chartRef} className="flex-1 relative min-h-0 min-w-0">
+              {isWide && viewMode === "value" && (
+                <ValueMap
+                  brands={displayBrands}
+                  ratings={ratings}
+                  theme={theme}
+                  colorMode={colorMode}
+                  groupMode={groupMode}
+                  searchQuery={searchQuery}
+                  onBottleClick={openBottleById}
+                  from={travelFrom}
+                />
+              )}
+              {isWide && viewMode === "treemap" && (
+                <VoronoiTreemap
+                  brands={displayBrands}
+                  ratings={ratings}
+                  theme={theme}
+                  colorMode={colorMode}
+                  groupMode={groupMode}
+                  sizeMode={sizeMode}
+                  searchQuery={searchQuery}
+                  onBottleClick={openBottleById}
+                />
+              )}
+              {isWide && viewMode === "clusters" && (
                 <BubbleChart
                   brands={displayBrands}
                   colorMode={colorMode}
@@ -425,51 +474,25 @@ export default function HomeClient({ children, initialRatings, initialBrands, in
               {/* Submit a Bottle — top-right overlay */}
               <button
                 onClick={() => { if (!user) { setShowAuth(true); return; } setShowSubmit(true); }}
-                className="absolute top-4 right-4 z-10 px-3 py-1.5 rounded-sm text-[13px] font-medium transition-all"
-                style={{
-                  background: "rgb(var(--panel-rgb) / 0.92)",
-                  border: "1px solid rgb(var(--community-rgb) / 0.3)",
-                  color: "rgb(var(--community-rgb) / 0.8)",
-                  backdropFilter: "blur(8px)",
-                  fontFamily: "Georgia,serif",
-                  boxShadow: "0 2px 8px rgba(0,0,0,0.07)",
-                }}
-                onMouseEnter={(e) => (e.currentTarget.style.background = "rgb(var(--community-rgb) / 0.08)")}
-                onMouseLeave={(e) => (e.currentTarget.style.background = "rgb(var(--panel-rgb) / 0.92)")}
+                className="cc-action absolute top-4 right-4 z-10"
               >
-                + Submit a Bottle
+                Submit a bottle
               </button>
 
               {/* Availability toggle — bottom-left overlay */}
               <div
                 className="absolute bottom-4 left-5 z-10 flex items-center gap-2"
               >
-                <span
-                  className="text-[11px] uppercase tracking-widest flex-shrink-0"
-                  style={{ color: "rgb(var(--ink-rgb) / 0.6)", fontFamily: "Georgia,serif" }}
-                >
-                  Show
-                </span>
-                <div
-                  className="flex rounded-sm overflow-hidden text-[13px]"
-                  style={{
-                    background: "rgb(var(--panel-rgb) / 0.92)",
-                    border: "1px solid rgb(var(--ink-rgb) / 0.15)",
-                    backdropFilter: "blur(8px)",
-                    boxShadow: "0 2px 8px rgba(0,0,0,0.07)",
-                  }}
-                >
-                  {([{ label: "All", value: true }, { label: "Current", value: false }]).map(({ label, value }, i) => (
+                <span className="cc-mono-label flex-shrink-0">Show</span>
+                <div className="cc-segments" style={{ background: "rgb(var(--bg-rgb) / 0.9)" }}>
+                  {([{ label: "All", value: true }, { label: "Current", value: false }]).map(({ label, value }) => (
                     <button
                       key={label}
+                      type="button"
+                      className="cc-choice"
+                      style={{ padding: "6px 12px" }}
+                      aria-pressed={showDiscontinued === value}
                       onClick={() => setShowDiscontinued(value)}
-                      className="px-3 py-1 transition-colors"
-                      style={{
-                        background: showDiscontinued === value ? "rgb(var(--ink-rgb) / 0.1)" : "transparent",
-                        color: showDiscontinued === value ? "var(--ink)" : "rgb(var(--ink-rgb) / 0.6)",
-                        fontWeight: showDiscontinued === value ? "600" : "400",
-                        borderRight: i === 0 ? "1px solid rgb(var(--ink-rgb) / 0.15)" : undefined,
-                      }}
                     >
                       {label}
                     </button>
@@ -497,17 +520,14 @@ export default function HomeClient({ children, initialRatings, initialBrands, in
                     value={searchQuery}
                     onChange={(e) => { setSearchQuery(e.target.value); setSelectedGroup(null); }}
                     placeholder="Search bottles, brands…"
-                    className="search-input w-full rounded-full pl-9 pr-9 py-2.5 text-sm outline-none"
+                    className="search-input w-full pl-9 pr-9 py-2.5 text-sm outline-none"
                     style={{
                       background: "rgb(var(--panel-rgb) / 0.94)",
                       backdropFilter: "blur(12px)",
                       border: searchQuery
-                        ? "1.5px solid rgb(var(--ink-rgb) / 0.4)"
-                        : "1.5px solid rgb(var(--ink-rgb) / 0.18)",
+                        ? "1px solid rgb(var(--ink-rgb) / 0.55)"
+                        : "1px solid rgb(var(--ink-rgb) / 0.22)",
                       color: "var(--ink)",
-                      boxShadow: searchQuery
-                        ? "0 0 0 3px rgb(var(--ink-rgb) / 0.05), 0 4px 16px rgb(var(--ink-rgb) / 0.1)"
-                        : "0 4px 16px rgb(var(--ink-rgb) / 0.08)",
                     }}
                   />
                   {searchQuery && (
@@ -523,69 +543,47 @@ export default function HomeClient({ children, initialRatings, initialBrands, in
 
             {/* Sidebar */}
             <aside
-              className="w-56 flex-shrink-0 p-4 flex flex-col gap-4 overflow-y-auto"
+              className="w-60 flex-shrink-0 p-4 flex flex-col gap-5 overflow-y-auto"
               style={{ borderLeft: "1px solid rgb(var(--ink-rgb) / 0.1)" }}
             >
-          <GroupControl groupMode={groupMode} onChange={handleGroupModeChange} />
+          <ViewControl viewMode={viewMode} onChange={handleViewChange} />
+
+          <GroupControl
+            groupMode={groupMode}
+            onChange={handleGroupModeChange}
+            hint={viewMode === "value" ? "Point at a bottle to light up the rest of its group." : undefined}
+          />
 
           {/* Size By */}
-          <div
-            className="rounded-sm p-3"
-            style={{
-              background: "rgb(var(--panel-rgb) / 0.92)",
-              border: "1px solid rgb(var(--ink-rgb) / 0.14)",
-            }}
-          >
-            <p
-              className="text-xs uppercase tracking-widest mb-2"
-              style={{ color: "rgb(var(--ink-rgb) / 0.6)", fontFamily: "Georgia,serif", letterSpacing: "0.13em" }}
-            >
-              Size By
-            </p>
-            <div
-              className="flex rounded-sm overflow-hidden text-[13px]"
-              style={{ border: "1px solid rgb(var(--ink-rgb) / 0.15)" }}
-            >
-              {(["price", "rating", "uniform"] as BubbleSizeMode[]).map((m) => (
-                <button
-                  key={m}
-                  onClick={() => setSizeMode(m)}
-                  className="flex-1 py-1.5 transition-colors"
-                  style={{
-                    background: sizeMode === m ? "rgb(var(--ink-rgb) / 0.1)" : "transparent",
-                    color: sizeMode === m ? "var(--ink)" : "rgb(var(--ink-rgb) / 0.6)",
-                    fontWeight: sizeMode === m ? "600" : "400",
-                    borderRight: m !== "uniform" ? "1px solid rgb(var(--ink-rgb) / 0.15)" : undefined,
-                  }}
-                >
-                  {m === "price" ? "Price" : m === "rating" ? "Rating" : "Equal"}
-                </button>
-              ))}
-            </div>
+          <div>
+            <p className="cc-mono-label mb-2">Size by</p>
+            {viewMode === "value" ? (
+              <p className="cc-serif text-[12px] leading-snug" style={{ color: "var(--ink-muted)", fontStyle: "italic" }}>
+                A bigger bubble has more ratings behind it. Hollow ones have fewer than five.
+              </p>
+            ) : (
+              <div className="cc-segments">
+                {(["price", "rating", "uniform"] as BubbleSizeMode[]).map((m) => (
+                  <button key={m} type="button" className="cc-choice" aria-pressed={sizeMode === m} onClick={() => setSizeMode(m)}>
+                    {m === "price" ? "Price" : m === "rating" ? "Rating" : "Equal"}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           <ColorLegend
+            choice={colorChoice}
             colorMode={colorMode}
-            onColorModeChange={setColorMode}
-            distilleryColors={distilleryColors}
+            onChange={setColorChoice}
+            autoNote={AUTO_COLOR[viewMode].note}
             prices={prices}
             theme={theme}
           />
 
-          {/* Stats panel */}
-          <div
-            className="rounded-sm p-4"
-            style={{
-              background: "rgb(var(--panel-rgb) / 0.92)",
-              border: "1px solid rgb(var(--ink-rgb) / 0.14)",
-            }}
-          >
-            <p
-              className="text-xs uppercase tracking-widest mb-3"
-              style={{ color: "rgb(var(--ink-rgb) / 0.6)", fontFamily: "Georgia,serif", letterSpacing: "0.13em" }}
-            >
-              Collection
-            </p>
+          {/* Stats */}
+          <div className="pt-4" style={{ borderTop: "1px solid rgb(var(--ink-rgb) / 0.12)" }}>
+            <p className="cc-mono-label mb-3">Collection</p>
             <div className="space-y-1.5 text-sm">
               {[
                 ["Distilleries", viewStats.distilleries],

@@ -20,7 +20,7 @@ export default async function Home() {
       initialCommunityCount={catalog.communityCount}
     >
       <HomeDirectory catalog={catalog} />
-      <SiteFooter />
+      <SiteFooter wide />
     </HomeClient>
   );
 }

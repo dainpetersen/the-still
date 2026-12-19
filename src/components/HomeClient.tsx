@@ -386,8 +386,11 @@ export default function HomeClient({ children, initialRatings, initialBrands, in
         />
       </div>
 
-      {/* ── Wider screens: leaderboard + bubble chart + sidebar, one viewport tall ── */}
-      <div className="hidden md:flex" style={{ height: "calc(100vh - 52px)" }}>
+      {/* ── Wider screens: leaderboard + bubble chart + sidebar ──
+          Deliberately a little short of one viewport: the section links and the
+          first line of the page below stay visible at the bottom of the screen,
+          so it is obvious there is more to scroll to. */}
+      <div className="hidden md:flex" style={{ height: "max(520px, calc(100vh - 52px - 100px))" }}>
             {/* Left leaderboard panel */}
             <div className="w-60 flex-shrink-0 hidden lg:block">
               <TopRatedLeaderboard

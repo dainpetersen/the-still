@@ -22,6 +22,12 @@ export type GroupMode = "distillery" | "style" | "state" | "ageTier" | "priceTie
 // Bubble chart size encoding modes
 export type BubbleSizeMode = "price" | "rating" | "uniform";
 
+// The explorer's three ways of drawing the catalog
+export type ViewMode = "clusters" | "value" | "treemap";
+
+// What the reader picks under "Color by": a specific measure, or whatever suits the view
+export type ColorChoice = "auto" | Exclude<ColorMode, "brand">;
+
 export interface Bottle {
   id: string;
   name: string;

@@ -40,7 +40,7 @@ const PALETTES: Record<ChartTheme, ChartPalette> = {
   dark: {
     price: ["#8a6238", "#b8752c", "#e6a53c", "#ffe2a0"],
     rating: ["#8a6238", "#ffc46b"],
-    rarity: ["#8a7a62", "#ff8a66"],
+    rarity: ["#7f7059", "#f08a45"],
     noData: "#4b4338",
     ground: "#15110c",
   },

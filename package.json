@@ -13,6 +13,7 @@
     "@supabase/supabase-js": "^2.98.0",
     "@vercel/analytics": "^1.6.1",
     "d3": "^7.9.0",
+    "d3-voronoi-treemap": "^1.1.2",
     "next": "16.5.1",
     "react": "19.2.3",
     "react-dom": "19.2.3"

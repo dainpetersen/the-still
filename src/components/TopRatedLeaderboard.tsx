@@ -20,6 +20,8 @@ interface Props {
   searchQuery: string;
   groupMode: GroupMode;
   selectedGroup: string | null;
+  /** The budget the bottles were narrowed to, in words; shown under the title. */
+  budgetLabel?: string;
   /** Open a bottle's details. */
   onSelect: (bottleId: string) => void;
 }
@@ -106,12 +108,14 @@ function computeEntries(
 const MUTED = "rgb(var(--ink-rgb) / 0.6)";
 
 export default function TopRatedLeaderboard({
-  brands, ratings, searchQuery, groupMode, selectedGroup, onSelect,
+  brands, ratings, searchQuery, groupMode, selectedGroup, budgetLabel, onSelect,
 }: Props) {
-  const { entries, label, sublabel } = useMemo(
+  const { entries, label, sublabel: scope } = useMemo(
     () => computeEntries(brands, ratings, searchQuery, groupMode, selectedGroup),
     [brands, ratings, searchQuery, groupMode, selectedGroup],
   );
+
+  const sublabel = [scope, budgetLabel].filter(Boolean).join(" · ");
 
   const hasAnyRatings = Object.keys(ratings).length > 0;
   const showGroupLabel = groupMode !== "distillery" && !searchQuery && !selectedGroup;

@@ -33,6 +33,7 @@ import ThemeToggle from "@/components/ThemeToggle";
 import { sameRatings, type RatingMap } from "@/lib/ratings";
 import { useTheme } from "@/lib/theme";
 import { ratingColorDomain } from "@/lib/colorScales";
+import { ANY_PRICE, inPriceRange, isAnyPrice, priceRangeLabel, type PriceRange } from "@/lib/priceRange";
 
 const BubbleChart = dynamic(() => import("@/components/BubbleChart"), { ssr: false });
 const ValueMap = dynamic(() => import("@/components/ValueMap"), { ssr: false });
@@ -90,6 +91,7 @@ export default function HomeClient({ children, initialRatings, initialBrands, in
   const [groupMode, setGroupMode]   = useState<GroupMode>("distillery");
   const [sizeMode,  setSizeMode]    = useState<BubbleSizeMode>("price");
   const [searchQuery, setSearchQuery] = useState("");
+  const [priceRange, setPriceRange] = useState<PriceRange>(ANY_PRICE);
   const [selectedGroup, setSelectedGroup] = useState<string | null>(null);
   const [selectedBottle, setSelectedBottle] = useState<BottleInfo | null>(null);
   const [flaggedBottle, setFlaggedBottle] = useState<{ id: string; name: string } | null>(null);
@@ -166,6 +168,20 @@ export default function HomeClient({ children, initialRatings, initialBrands, in
 
     return base;
   }, [mergedBrands, showDiscontinued]);
+
+  // The Top Rated list follows the budget set on the value map. The other
+  // views have no budget control, so there the list covers every bottle.
+  const budgetActive = viewMode === "value" && !isAnyPrice(priceRange);
+  const leaderboardBrands = useMemo((): Brand[] => {
+    if (!budgetActive) return displayBrands;
+    return displayBrands.map((b) => ({
+      ...b,
+      subBrands: b.subBrands.map((sb) => ({
+        ...sb,
+        bottles: sb.bottles.filter((bt) => inPriceRange(bt.price, priceRange)),
+      })),
+    }));
+  }, [displayBrands, budgetActive, priceRange]);
 
   // ── Stats for current view ────────────────────────────────────────────────
   const viewStats = useMemo(() => {
@@ -442,7 +458,8 @@ export default function HomeClient({ children, initialRatings, initialBrands, in
             {/* Left leaderboard panel */}
             <div className="w-60 flex-shrink-0 hidden lg:block">
               <TopRatedLeaderboard
-                brands={displayBrands}
+                brands={leaderboardBrands}
+                budgetLabel={budgetActive ? priceRangeLabel(priceRange) : undefined}
                 ratings={ratings}
                 searchQuery={searchQuery}
                 groupMode={groupMode}
@@ -462,6 +479,8 @@ export default function HomeClient({ children, initialRatings, initialBrands, in
                   ratingDomain={ratingDomain}
                   groupMode={groupMode}
                   searchQuery={searchQuery}
+                  priceRange={priceRange}
+                  onPriceRangeChange={setPriceRange}
                   onBottleClick={openBottleById}
                   from={travelFrom}
                 />

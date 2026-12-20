@@ -18,6 +18,8 @@ import {
 } from "@/lib/chartNodes";
 import { MIN_RATINGS_TO_RANK, type RatingMap } from "@/lib/ratings";
 import type { ChartTheme } from "@/lib/colorScales";
+import { ANY_PRICE, inPriceRange, type PriceRange } from "@/lib/priceRange";
+import PriceRangeSlider from "@/components/PriceRangeSlider";
 
 /**
  * Every bottle placed by what it costs and how it is rated.
@@ -27,6 +29,9 @@ import type { ChartTheme } from "@/lib/colorScales";
  * more ratings. A dotted line traces the best-rated bottle at each price.
  * Bottles nobody has rated yet wait in a strip along the bottom, still in
  * price order, so the whole catalog stays on screen.
+ *
+ * A price range above the plot narrows it to a budget: bottles outside the
+ * range leave, and the price axis stretches to fill the width with the rest.
  */
 
 interface Props {
@@ -39,6 +44,9 @@ interface Props {
   /** Hovering a bottle lights up the rest of its group. */
   groupMode: GroupMode;
   searchQuery?: string;
+  /** The budget to show. Without a handler the range control is left out. */
+  priceRange?: PriceRange;
+  onPriceRangeChange?: (range: PriceRange) => void;
   onBottleClick: (id: string) => void;
   /** Where the bubbles were in the view being left, so they can travel from there. */
   from?: BubblePositions | null;
@@ -70,7 +78,26 @@ interface Layout {
   frontier: Placed[];
 }
 
-const PRICE_TICKS = [15, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000];
+/**
+ * Prices worth a gridline, roundest first. A tick is drawn when it has room,
+ * so the whole catalog gets $25, $50, $100… and a narrow budget gets the
+ * steps in between.
+ */
+const PRICE_TICK_TIERS = [
+  [10, 100, 1000, 10000],
+  [25, 50, 250, 500, 2500, 5000],
+  [15, 20, 30, 40, 75, 150, 200, 300, 400, 750, 1500, 2000, 3000, 4000, 7500],
+  [35, 45, 60, 70, 80, 90, 125, 175, 225, 350, 450, 600, 700, 800, 900],
+  [55, 65, 85, 95, 110, 120, 130, 140, 160, 170, 180, 190],
+];
+const MIN_TICK_GAP = 58;
+/** How long the bubbles get to settle: the simulation cools to rest in this many steps. */
+const SETTLE_TICKS = 90;
+const SETTLE_DECAY = 1 - Math.pow(0.001, 1 / SETTLE_TICKS);
+/** The chart redraws once the handles have been still this long, so a drag stays smooth. */
+const RANGE_SETTLE_MS = 90;
+/** Below this width the range control takes its own row under the search box. */
+const WIDE_ENOUGH_FOR_ONE_ROW = 860;
 const MONO = "ui-monospace, SFMono-Regular, Menlo, monospace";
 
 function money(value: number): string {
@@ -89,17 +116,23 @@ function seeded(seed: number): () => number {
   };
 }
 
-function layoutValueMap(nodes: ChartNode[], width: number, height: number): Layout {
+function layoutValueMap(nodes: ChartNode[], width: number, height: number, range: PriceRange): Layout {
   // The search box and "Submit a Bottle" sit along the top of the chart and
   // the availability toggle along the bottom; the plot keeps clear of both.
   const stripHeight = Math.max(84, Math.min(140, height * 0.16));
   const strip = { b: height - 50, t: height - 50 - stripHeight };
-  const plot = { l: 56, r: width - 26, t: 86, b: strip.t - 54 };
+  const plot = { l: 56, r: width - 26, t: width >= WIDE_ENOUGH_FOR_ONE_ROW ? 94 : 152, b: strip.t - 54 };
 
+  // An end of the budget that is set pins that end of the axis, so the chart
+  // shows the range asked for; an open end follows the bottles.
   const prices = nodes.map((n) => n.price).filter((p) => p > 0);
   const minPrice = prices.length ? Math.min(...prices) : 10;
   const maxPrice = prices.length ? Math.max(...prices) : 1000;
-  const x = d3.scaleLog().domain([Math.max(8, minPrice * 0.88), maxPrice * 1.12]).range([plot.l, plot.r]);
+  const [low, high] = range;
+  const x = d3
+    .scaleLog()
+    .domain([low !== null ? low * 0.94 : Math.max(8, minPrice * 0.88), high !== null ? high * 1.06 : maxPrice * 1.12])
+    .range([plot.l, plot.r]);
   const floor = x.domain()[0];
 
   const rated = nodes.filter((n) => n.avgRating && n.ratingCount);
@@ -116,13 +149,16 @@ function layoutValueMap(nodes: ChartNode[], width: number, height: number): Layo
     return { node, tx, ty, x: tx, y: ty, r: size(node.ratingCount ?? 1), rated: true, thin: (node.ratingCount ?? 0) < MIN_RATINGS_TO_RANK };
   });
   // Neighbours are nudged apart just far enough to stop them overlapping.
+  // The run is kept short (the pull eases off over SETTLE_TICKS) because it
+  // happens again each time the budget changes.
   d3.forceSimulation(onPlot)
+    .alphaDecay(SETTLE_DECAY)
     .randomSource(seeded(11))
     .force("x", d3.forceX<Placed>((d) => d.tx).strength(0.9))
     .force("y", d3.forceY<Placed>((d) => d.ty).strength(0.9))
     .force("collide", d3.forceCollide<Placed>((d) => d.r + 0.7).iterations(3))
     .stop()
-    .tick(220);
+    .tick(SETTLE_TICKS);
 
   const stripMid = (strip.t + strip.b) / 2 + 6;
   const dot = Math.max(2.4, Math.min(3.6, (width / 1400) * 3.4));
@@ -133,6 +169,7 @@ function layoutValueMap(nodes: ChartNode[], width: number, height: number): Layo
       return { node, tx, ty: stripMid, x: tx, y: stripMid, r: dot, rated: false, thin: false };
     });
   d3.forceSimulation(inStrip)
+    .alphaDecay(SETTLE_DECAY)
     .randomSource(seeded(23))
     .force("x", d3.forceX<Placed>((d) => d.tx).strength(1))
     .force("y", d3.forceY<Placed>(stripMid).strength(0.06))
@@ -141,7 +178,7 @@ function layoutValueMap(nodes: ChartNode[], width: number, height: number): Layo
       for (const d of inStrip) d.y = Math.max(strip.t + 20 + d.r, Math.min(strip.b - d.r, d.y));
     })
     .stop()
-    .tick(260);
+    .tick(SETTLE_TICKS);
 
   // The line: ranked bottles that out-score every cheaper ranked bottle.
   const ranked = onPlot
@@ -158,12 +195,20 @@ function layoutValueMap(nodes: ChartNode[], width: number, height: number): Layo
 
   const [lo, hi] = x.domain();
   const [yLo] = y.domain();
+  const xTicks: { value: number; x: number }[] = [];
+  for (const tier of PRICE_TICK_TIERS) {
+    for (const value of tier) {
+      if (value < lo || value > hi) continue;
+      const at = x(value);
+      if (xTicks.every((t) => Math.abs(t.x - at) >= MIN_TICK_GAP)) xTicks.push({ value, x: at });
+    }
+  }
   return {
     width,
     height,
     plot,
     strip,
-    xTicks: PRICE_TICKS.filter((t) => t >= lo && t <= hi).map((value) => ({ value, x: x(value) })),
+    xTicks,
     yTicks: d3.range(yLo, 10.01, 1).map((value) => ({ value, y: y(value) })),
     placed: [...inStrip, ...onPlot.sort((a, b) => b.r - a.r)],
     unratedCount: inStrip.length,
@@ -171,7 +216,19 @@ function layoutValueMap(nodes: ChartNode[], width: number, height: number): Layo
   };
 }
 
-export default function ValueMap({ brands, ratings, theme, colorMode, ratingDomain, groupMode, searchQuery, onBottleClick, from }: Props) {
+export default function ValueMap({
+  brands,
+  ratings,
+  theme,
+  colorMode,
+  ratingDomain,
+  groupMode,
+  searchQuery,
+  priceRange = ANY_PRICE,
+  onPriceRangeChange,
+  onBottleClick,
+  from,
+}: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const tooltipRef = useRef<ChartTooltip | null>(null);
@@ -187,6 +244,8 @@ export default function ValueMap({ brands, ratings, theme, colorMode, ratingDoma
   }, [onBottleClick, ratings]);
   /** The bubbles' starting places, used once: on the first draw after switching here. */
   const fromRef = useRef(from ?? null);
+  /** Bottles that join after the first draw grow in, so a widened budget reads as arrivals. */
+  const drawnRef = useRef(false);
   const hoverRef = useRef<string | null>(null);
   const focusRef = useRef<() => void>(() => {});
 
@@ -213,10 +272,21 @@ export default function ValueMap({ brands, ratings, theme, colorMode, ratingDoma
     };
   }, []);
 
-  const nodes = useMemo(() => buildChartNodes(brands, ratings), [brands, ratings]);
-  const layout = useMemo(() => (size ? layoutValueMap(nodes, size.w, size.h) : null), [nodes, size]);
-  const groupOf = useMemo(() => new Map(nodes.map((n) => [n.id, groupKeyOf(n, groupMode)])), [nodes, groupMode]);
-  const colorOf = useMemo(() => buildColorFn(colorMode, nodes, theme, ratingDomain), [colorMode, nodes, theme, ratingDomain]);
+  const allNodes = useMemo(() => buildChartNodes(brands, ratings), [brands, ratings]);
+  const allPrices = useMemo(() => allNodes.map((n) => n.price), [allNodes]);
+  // The handles and the count move at once; the chart follows when they rest.
+  const [range, setRange] = useState(priceRange);
+  useEffect(() => {
+    const timer = setTimeout(() => setRange(priceRange), RANGE_SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [priceRange]);
+  const nodes = useMemo(() => allNodes.filter((n) => inPriceRange(n.price, range)), [allNodes, range]);
+  const layout = useMemo(() => (size ? layoutValueMap(nodes, size.w, size.h, range) : null), [nodes, size, range]);
+  // Groups and colours come from the whole catalog, so a bottle keeps its
+  // colour whatever the budget is.
+  const groupOf = useMemo(() => new Map(allNodes.map((n) => [n.id, groupKeyOf(n, groupMode)])), [allNodes, groupMode]);
+  const colorOf = useMemo(() => buildColorFn(colorMode, allNodes, theme, ratingDomain), [colorMode, allNodes, theme, ratingDomain]);
+  const shown = useMemo(() => allNodes.filter((n) => inPriceRange(n.price, priceRange)).length, [allNodes, priceRange]);
 
   // ── Draw ───────────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -261,6 +331,8 @@ export default function ValueMap({ brands, ratings, theme, colorMode, ratingDoma
     const start = fromRef.current;
     fromRef.current = null;
     const travelling = !!start && start.size > 0 && !still;
+    const arriving = drawnRef.current && !still;
+    drawnRef.current = true;
 
     const circles = bubbles
       .selectAll<SVGCircleElement, Placed>("circle.bubble")
@@ -272,7 +344,7 @@ export default function ValueMap({ brands, ratings, theme, colorMode, ratingDoma
             .attr("class", "bubble")
             .attr("cx", (d) => start?.get(d.node.id)?.x ?? d.x)
             .attr("cy", (d) => start?.get(d.node.id)?.y ?? d.y)
-            .attr("r", (d) => start?.get(d.node.id)?.r ?? d.r)
+            .attr("r", (d) => start?.get(d.node.id)?.r ?? (arriving ? 0 : d.r))
             .style("cursor", "pointer")
             .style("transition", "opacity 0.15s"),
         (update) => update,
@@ -363,8 +435,20 @@ export default function ValueMap({ brands, ratings, theme, colorMode, ratingDoma
         let name = d.node.name;
         if (!fits(`${name} · ${money(d.node.price)}`) && !fits(name)) {
           while (name.length > 4 && !fits(`${name.trimEnd()}…`)) name = name.slice(0, -1);
+          // A stub of a name says less than the ring alone.
+          if (name.length < 14) {
+            label.remove();
+            continue;
+          }
         }
-        const ty = Math.min(d.y - d.r - 5, lastY - 17);
+        // A name that would have to climb far from its bottle, or out of the
+        // top of the plot, is left off: the ring still marks the bottle.
+        const natural = d.y - d.r - 5;
+        const ty = Math.min(natural, lastY - 17);
+        if (natural - ty > 26 || ty < plot.t + 4) {
+          label.remove();
+          continue;
+        }
         lastY = ty;
         label.attr("x", right).attr("y", ty).attr("text-anchor", "end");
       }
@@ -417,8 +501,29 @@ export default function ValueMap({ brands, ratings, theme, colorMode, ratingDoma
       <div
         className="vm-caption cc-mono-label absolute pointer-events-none"
         aria-hidden="true"
-        style={{ left: 290, top: 63, opacity: 0, transition: "opacity 0.15s", color: "var(--accent)", whiteSpace: "nowrap" }}
+        style={{
+          left: 290,
+          top: (layout?.plot.t ?? 94) - 23,
+          opacity: 0,
+          transition: "opacity 0.15s",
+          color: "var(--accent)",
+          whiteSpace: "nowrap",
+        }}
       />
+      {onPriceRangeChange && size && (
+        <div
+          className="absolute z-10"
+          style={
+            size.w >= WIDE_ENOUGH_FOR_ONE_ROW
+              ? { top: 10, left: 264, right: 190 }
+              : { top: 68, left: 20, right: 20 }
+          }
+        >
+          <div style={{ maxWidth: 520, margin: "0 auto" }}>
+            <PriceRangeSlider prices={allPrices} value={priceRange} onChange={onPriceRangeChange} shown={shown} />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

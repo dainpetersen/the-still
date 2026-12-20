@@ -33,6 +33,7 @@ import ThemeToggle from "@/components/ThemeToggle";
 import { sameRatings, type RatingMap } from "@/lib/ratings";
 import { useTheme } from "@/lib/theme";
 import { ratingColorDomain } from "@/lib/colorScales";
+import { ANY_PRICE, type PriceRange } from "@/lib/priceRange";
 
 const BubbleChart = dynamic(() => import("@/components/BubbleChart"), { ssr: false });
 const ValueMap = dynamic(() => import("@/components/ValueMap"), { ssr: false });
@@ -90,6 +91,7 @@ export default function HomeClient({ children, initialRatings, initialBrands, in
   const [groupMode, setGroupMode]   = useState<GroupMode>("distillery");
   const [sizeMode,  setSizeMode]    = useState<BubbleSizeMode>("price");
   const [searchQuery, setSearchQuery] = useState("");
+  const [priceRange, setPriceRange] = useState<PriceRange>(ANY_PRICE);
   const [selectedGroup, setSelectedGroup] = useState<string | null>(null);
   const [selectedBottle, setSelectedBottle] = useState<BottleInfo | null>(null);
   const [flaggedBottle, setFlaggedBottle] = useState<{ id: string; name: string } | null>(null);
@@ -462,6 +464,8 @@ export default function HomeClient({ children, initialRatings, initialBrands, in
                   ratingDomain={ratingDomain}
                   groupMode={groupMode}
                   searchQuery={searchQuery}
+                  priceRange={priceRange}
+                  onPriceRangeChange={setPriceRange}
                   onBottleClick={openBottleById}
                   from={travelFrom}
                 />

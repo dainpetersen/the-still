@@ -89,6 +89,9 @@ export default function RootLayout({
     // attribute legitimately differs from the server render.
     <html lang="en" suppressHydrationWarning>
       <head>
+        {/* Impact (affiliate network) site ownership check. Impact reads the
+            `value` attribute, which Next's metadata API can't emit. */}
+        <meta name="impact-site-verification" {...{ value: "c0d33bac-77e1-40cc-b8be-3fb4d222ef75" }} />
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <script
           type="application/ld+json"

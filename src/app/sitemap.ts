@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { getCatalog } from "@/lib/catalog";
 import { absoluteUrl } from "@/lib/site";
 import { countPublishedReviews } from "@/lib/reviews";
+import { releaseMonths } from "@/lib/releases";
 
 export const revalidate = 3600;
 
@@ -14,10 +15,14 @@ export const revalidate = 3600;
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [catalog, reviewCount] = await Promise.all([getCatalog(), countPublishedReviews()]);
 
+  const months = releaseMonths(catalog);
+
   return [
     { url: absoluteUrl("/"), changeFrequency: "daily", priority: 1 },
     { url: absoluteUrl("/brands"), changeFrequency: "weekly", priority: 0.9 },
     { url: absoluteUrl("/about"), changeFrequency: "monthly", priority: 0.4 },
+    ...(months.length > 0 ? [{ url: absoluteUrl("/releases"), changeFrequency: "weekly" as const, priority: 0.8 }] : []),
+    ...months.map((m) => ({ url: absoluteUrl(m.path), changeFrequency: "weekly" as const, priority: 0.7 })),
     // Listed only once there is something on it.
     ...(reviewCount > 0 ? [{ url: absoluteUrl("/reviews"), changeFrequency: "weekly" as const, priority: 0.8 }] : []),
     ...[...catalog.brandBySlug.keys()].map((slug) => ({

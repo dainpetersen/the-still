@@ -18,6 +18,7 @@ export default async function SiteFooter({ wide = false }: { wide?: boolean }) {
         <nav aria-label="Footer" className="sm:ml-auto flex gap-5">
           <Link href="/" className="cc-link">Explorer</Link>
           <Link href="/brands" className="cc-link">All distilleries</Link>
+          <Link href="/releases" className="cc-link">Release calendar</Link>
           {hasReviews && <Link href="/reviews" className="cc-link">Reviews</Link>}
           <Link href="/about" className="cc-link">About &amp; ratings</Link>
         </nav>

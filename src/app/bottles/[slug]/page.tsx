@@ -14,6 +14,7 @@ import {
 } from "@/lib/catalog";
 import { OG_IMAGES, REVIEW_AUTHOR, absoluteUrl } from "@/lib/site";
 import { fetchPublishedReview } from "@/lib/reviews";
+import { releaseMonthOf, releaseMonths } from "@/lib/releases";
 import { overallScore, paragraphs } from "@/types/review";
 import SiteHeader from "@/components/site/SiteHeader";
 import SiteFooter from "@/components/site/SiteFooter";
@@ -215,6 +216,7 @@ export default async function BottlePage({ params }: Params) {
 
   const isRanked = (rating?.count ?? 0) >= MIN_RATINGS_TO_RANK;
   const notes = comparisons(entry, catalog);
+  const released = releaseMonthOf(entry, releaseMonths(catalog));
 
   // Same distillery: the rest of this bottle's line first, then other lines.
   const siblings = catalog.bottles
@@ -385,6 +387,11 @@ export default async function BottlePage({ params }: Params) {
                 {bottle.price > 0 && <Spec label="Suggested retail">${bottle.price.toLocaleString("en-US")}</Spec>}
                 {bottle.style && <Spec label="Style">{bottle.style}</Spec>}
                 <Spec label="Rarity">{RARITY_LABEL[bottle.rarity] ?? bottle.rarity}</Spec>
+                {released && (
+                  <Spec label={released.upcoming ? "Expected" : "Released"}>
+                    <Link href={released.path} className="cc-link">{released.label}</Link>
+                  </Spec>
+                )}
                 <Spec label="Availability">{AVAILABILITY_LABEL[bottle.availability ?? "current"]}</Spec>
                 <Spec label={brand.isNDP ? "Producer (non-distilling)" : "Distillery"}>
                   <Link href={entry.brandPath} className="cc-link">{brand.name}</Link>

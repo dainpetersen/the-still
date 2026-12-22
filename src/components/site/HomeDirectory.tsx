@@ -208,6 +208,7 @@ export default function HomeDirectory({ catalog }: { catalog: Catalog }) {
           <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1" data-reveal>
             <h2 className="cc-serif text-[24px]" style={{ fontWeight: 400 }}>Browse by distillery</h2>
             <Link href="/brands" className="cc-link text-[14px]">All distilleries by state →</Link>
+            <Link href="/releases" className="cc-link text-[14px]">New releases by month →</Link>
           </div>
           {/* Columns, not a grid: an A–Z list is scanned down, then across. */}
           <ul className="mt-5 sm:columns-2 lg:columns-4 2xl:columns-6 gap-x-10" data-reveal style={delay(70)}>

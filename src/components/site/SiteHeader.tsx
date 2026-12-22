@@ -20,6 +20,9 @@ export default async function SiteHeader() {
           <Link href="/brands" className="cc-link" style={{ textDecoration: "none" }}>
             Distilleries
           </Link>
+          <Link href="/releases" className="cc-link" style={{ textDecoration: "none" }}>
+            New releases
+          </Link>
           {hasReviews && (
             <Link href="/reviews" className="cc-link" style={{ textDecoration: "none" }}>
               Reviews

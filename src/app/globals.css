@@ -337,6 +337,26 @@ a.cc-card:hover {
   background: var(--ink);
   cursor: ew-resize;
 }
+/* Upright: the readout sits level above the top end, flush right. */
+.cc-range-upright {
+  position: relative;
+}
+.cc-range-upright-head {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  padding-bottom: 6px;
+}
+.cc-range-upright-head .cc-range-head {
+  margin-bottom: 0;
+  gap: 0;
+}
+.cc-range-upright .cc-range-track > input[type="range"]::-webkit-slider-thumb {
+  cursor: ns-resize;
+}
+.cc-range-upright .cc-range-track > input[type="range"]::-moz-range-thumb {
+  cursor: ns-resize;
+}
 .cc-range-track > input[type="range"]:focus-visible::-webkit-slider-thumb {
   outline: 2px solid var(--accent);
   outline-offset: 2px;

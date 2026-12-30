@@ -18,8 +18,16 @@ import {
 } from "@/lib/chartNodes";
 import { MIN_RATINGS_TO_RANK, type RatingMap } from "@/lib/ratings";
 import type { ChartTheme } from "@/lib/colorScales";
-import { ANY_PRICE, inPriceRange, type PriceRange } from "@/lib/priceRange";
-import PriceRangeSlider from "@/components/PriceRangeSlider";
+import {
+  ANY_RANGE,
+  PRICE_STOPS,
+  RATING_STOPS,
+  inRange,
+  priceRangeLabel,
+  ratingRangeLabel,
+  type NumRange,
+} from "@/lib/chartRanges";
+import RangeSlider, { UPRIGHT_WIDTH } from "@/components/RangeSlider";
 
 /**
  * Every bottle placed by what it costs and how it is rated.
@@ -32,6 +40,8 @@ import PriceRangeSlider from "@/components/PriceRangeSlider";
  *
  * A price range above the plot narrows it to a budget: bottles outside the
  * range leave, and the price axis stretches to fill the width with the rest.
+ * A rating range stands along the right edge and does the same for the
+ * rating axis. Bottles nobody has rated stay in their strip either way.
  */
 
 interface Props {
@@ -45,8 +55,11 @@ interface Props {
   groupMode: GroupMode;
   searchQuery?: string;
   /** The budget to show. Without a handler the range control is left out. */
-  priceRange?: PriceRange;
-  onPriceRangeChange?: (range: PriceRange) => void;
+  priceRange?: NumRange;
+  onPriceRangeChange?: (range: NumRange) => void;
+  /** The band of ratings to show, with the same rule for its control. */
+  ratingRange?: NumRange;
+  onRatingRangeChange?: (range: NumRange) => void;
   onBottleClick: (id: string) => void;
   /** Where the bubbles were in the view being left, so they can travel from there. */
   from?: BubblePositions | null;
@@ -98,6 +111,8 @@ const SETTLE_DECAY = 1 - Math.pow(0.001, 1 / SETTLE_TICKS);
 const RANGE_SETTLE_MS = 90;
 /** Below this width the range control takes its own row under the search box. */
 const WIDE_ENOUGH_FOR_ONE_ROW = 860;
+/** Room to the right of the plot for the upright rating range. */
+const RATING_MARGIN = 26 + UPRIGHT_WIDTH + 2;
 const MONO = "ui-monospace, SFMono-Regular, Menlo, monospace";
 
 function money(value: number): string {
@@ -116,12 +131,27 @@ function seeded(seed: number): () => number {
   };
 }
 
-function layoutValueMap(nodes: ChartNode[], width: number, height: number, range: PriceRange): Layout {
+/** A tick label without trailing zeros: 8, 8.5, 9.25. */
+function plain(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+function isRated(node: ChartNode): boolean {
+  return !!(node.avgRating && node.ratingCount);
+}
+
+/** A rated bottle has to fall in the band; one nobody has rated is not judged by it. */
+function inRatingRange(node: ChartNode, range: NumRange): boolean {
+  return !isRated(node) || inRange(node.avgRating!, range);
+}
+
+function layoutValueMap(nodes: ChartNode[], width: number, height: number, range: NumRange, ratingRange: NumRange): Layout {
   // The search box and "Submit a Bottle" sit along the top of the chart and
   // the availability toggle along the bottom; the plot keeps clear of both.
   const stripHeight = Math.max(84, Math.min(140, height * 0.16));
   const strip = { b: height - 50, t: height - 50 - stripHeight };
-  const plot = { l: 56, r: width - 26, t: width >= WIDE_ENOUGH_FOR_ONE_ROW ? 94 : 152, b: strip.t - 54 };
+  // The right edge leaves a margin for the rating range, which stands there.
+  const plot = { l: 56, r: width - RATING_MARGIN, t: width >= WIDE_ENOUGH_FOR_ONE_ROW ? 94 : 152, b: strip.t - 54 };
 
   // An end of the budget that is set pins that end of the axis, so the chart
   // shows the range asked for; an open end follows the bottles.
@@ -135,9 +165,18 @@ function layoutValueMap(nodes: ChartNode[], width: number, height: number, range
     .range([plot.l, plot.r]);
   const floor = x.domain()[0];
 
-  const rated = nodes.filter((n) => n.avgRating && n.ratingCount);
+  const rated = nodes.filter(isRated);
   const lowest = rated.length ? Math.floor(Math.min(...rated.map((n) => n.avgRating!))) : 5;
-  const y = d3.scaleLinear().domain([Math.min(lowest, 9), 10]).range([plot.b, plot.t]);
+  // As with price: an end of the rating range that is set pins that end of
+  // the axis, with a little room so bottles on the line are not cut off.
+  const [ratingLow, ratingHigh] = ratingRange;
+  const bottom = ratingLow ?? Math.min(lowest, 9);
+  const top = ratingHigh ?? 10;
+  const room = (top - bottom) * 0.06;
+  const y = d3
+    .scaleLinear()
+    .domain([ratingLow !== null ? bottom - room : bottom, ratingHigh !== null ? top + room : top])
+    .range([plot.b, plot.t]);
 
   const scale = Math.max(0.75, Math.min(1.15, width / 1150));
   const maxCount = Math.max(2, ...rated.map((n) => n.ratingCount ?? 1));
@@ -163,7 +202,7 @@ function layoutValueMap(nodes: ChartNode[], width: number, height: number, range
   const stripMid = (strip.t + strip.b) / 2 + 6;
   const dot = Math.max(2.4, Math.min(3.6, (width / 1400) * 3.4));
   const inStrip: Placed[] = nodes
-    .filter((n) => !(n.avgRating && n.ratingCount))
+    .filter((n) => !isRated(n))
     .map((node) => {
       const tx = x(Math.max(node.price, floor));
       return { node, tx, ty: stripMid, x: tx, y: stripMid, r: dot, rated: false, thin: false };
@@ -194,9 +233,19 @@ function layoutValueMap(nodes: ChartNode[], width: number, height: number, range
   }
 
   const [lo, hi] = x.domain();
-  const [yLo] = y.domain();
+  // Whole ratings on the full axis; halves, quarters or tenths on a narrow band.
+  const span = top - bottom;
+  const step = ratingLow === null && ratingHigh === null ? 1 : span > 3.5 ? 1 : span > 1.5 ? 0.5 : span > 0.5 ? 0.25 : 0.1;
+  const yTicks: { value: number; y: number }[] = [];
+  for (let i = Math.ceil(bottom / step - 1e-9); i * step <= top + 1e-9; i++) {
+    yTicks.push({ value: plain(i * step), y: y(i * step) });
+  }
   const xTicks: { value: number; x: number }[] = [];
-  for (const tier of PRICE_TICK_TIERS) {
+  // The in-between prices are for narrow budgets only: across the whole
+  // catalog a $160 gridline between $100 and $250 would just be noise.
+  const reach = hi / lo;
+  const tiers = PRICE_TICK_TIERS.slice(0, reach > 40 ? 2 : reach > 8 ? 3 : reach > 4 ? 4 : 5);
+  for (const tier of tiers) {
     for (const value of tier) {
       if (value < lo || value > hi) continue;
       const at = x(value);
@@ -209,7 +258,7 @@ function layoutValueMap(nodes: ChartNode[], width: number, height: number, range
     plot,
     strip,
     xTicks,
-    yTicks: d3.range(yLo, 10.01, 1).map((value) => ({ value, y: y(value) })),
+    yTicks,
     placed: [...inStrip, ...onPlot.sort((a, b) => b.r - a.r)],
     unratedCount: inStrip.length,
     frontier,
@@ -224,8 +273,10 @@ export default function ValueMap({
   ratingDomain,
   groupMode,
   searchQuery,
-  priceRange = ANY_PRICE,
+  priceRange = ANY_RANGE,
   onPriceRangeChange,
+  ratingRange = ANY_RANGE,
+  onRatingRangeChange,
   onBottleClick,
   from,
 }: Props) {
@@ -273,20 +324,42 @@ export default function ValueMap({
   }, []);
 
   const allNodes = useMemo(() => buildChartNodes(brands, ratings), [brands, ratings]);
-  const allPrices = useMemo(() => allNodes.map((n) => n.price), [allNodes]);
   // The handles and the count move at once; the chart follows when they rest.
-  const [range, setRange] = useState(priceRange);
+  const [settled, setSettled] = useState({ price: priceRange, rating: ratingRange });
   useEffect(() => {
-    const timer = setTimeout(() => setRange(priceRange), RANGE_SETTLE_MS);
+    const timer = setTimeout(() => setSettled({ price: priceRange, rating: ratingRange }), RANGE_SETTLE_MS);
     return () => clearTimeout(timer);
-  }, [priceRange]);
-  const nodes = useMemo(() => allNodes.filter((n) => inPriceRange(n.price, range)), [allNodes, range]);
-  const layout = useMemo(() => (size ? layoutValueMap(nodes, size.w, size.h, range) : null), [nodes, size, range]);
+  }, [priceRange, ratingRange]);
+  const nodes = useMemo(
+    () => allNodes.filter((n) => inRange(n.price, settled.price) && inRatingRange(n, settled.rating)),
+    [allNodes, settled]
+  );
+  const layout = useMemo(
+    () => (size ? layoutValueMap(nodes, size.w, size.h, settled.price, settled.rating) : null),
+    [nodes, size, settled]
+  );
   // Groups and colours come from the whole catalog, so a bottle keeps its
   // colour whatever the budget is.
   const groupOf = useMemo(() => new Map(allNodes.map((n) => [n.id, groupKeyOf(n, groupMode)])), [allNodes, groupMode]);
   const colorOf = useMemo(() => buildColorFn(colorMode, allNodes, theme, ratingDomain), [colorMode, allNodes, theme, ratingDomain]);
-  const shown = useMemo(() => allNodes.filter((n) => inPriceRange(n.price, priceRange)).length, [allNodes, priceRange]);
+  // Each histogram counts the bottles the other range leaves, so it shows
+  // what is there to choose from.
+  const pricesInRating = useMemo(
+    () => allNodes.filter((n) => inRatingRange(n, ratingRange)).map((n) => n.price),
+    [allNodes, ratingRange]
+  );
+  const ratingsInBudget = useMemo(
+    () => allNodes.filter((n) => isRated(n) && inRange(n.price, priceRange)).map((n) => n.avgRating!),
+    [allNodes, priceRange]
+  );
+  const shownNote = useMemo(() => {
+    const inBudget = allNodes.filter((n) => inRange(n.price, priceRange));
+    const count = (n: number, word: string) => `${n.toLocaleString("en-US")} ${word}`;
+    if (ratingRange[0] === null && ratingRange[1] === null) return count(inBudget.length, inBudget.length === 1 ? "bottle" : "bottles");
+    // With a rating band set, say how many meet it and how many are still unrated.
+    const rated = inBudget.filter((n) => isRated(n) && inRange(n.avgRating!, ratingRange)).length;
+    return `${count(rated, "rated")} · ${count(inBudget.length - inBudget.filter(isRated).length, "unrated")}`;
+  }, [allNodes, priceRange, ratingRange]);
 
   // ── Draw ───────────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -520,8 +593,35 @@ export default function ValueMap({
           }
         >
           <div style={{ maxWidth: 520, margin: "0 auto" }}>
-            <PriceRangeSlider prices={allPrices} value={priceRange} onChange={onPriceRangeChange} shown={shown} />
+            <RangeSlider
+              title="Budget"
+              stops={PRICE_STOPS}
+              values={pricesInRating}
+              value={priceRange}
+              onChange={onPriceRangeChange}
+              label={priceRangeLabel(priceRange)}
+              note={shownNote}
+              lowName="Lowest price"
+              highName="Highest price"
+              speak={(stop) => `$${stop}`}
+            />
           </div>
+        </div>
+      )}
+      {onRatingRangeChange && layout && (
+        <div className="absolute z-10" style={{ top: layout.plot.t, right: 20 }}>
+          <RangeSlider
+            title="Rating"
+            stops={RATING_STOPS}
+            values={ratingsInBudget}
+            value={ratingRange}
+            onChange={onRatingRangeChange}
+            label={ratingRangeLabel(ratingRange)}
+            lowName="Lowest rating"
+            highName="Highest rating"
+            speak={(stop) => `${stop} out of 10`}
+            upright={layout.plot.b - layout.plot.t}
+          />
         </div>
       )}
     </div>

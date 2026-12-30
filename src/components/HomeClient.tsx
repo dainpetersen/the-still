@@ -33,7 +33,7 @@ import ThemeToggle from "@/components/ThemeToggle";
 import { sameRatings, type RatingMap } from "@/lib/ratings";
 import { useTheme } from "@/lib/theme";
 import { ratingColorDomain } from "@/lib/colorScales";
-import { ANY_PRICE, inPriceRange, isAnyPrice, priceRangeLabel, type PriceRange } from "@/lib/priceRange";
+import { ANY_RANGE, inRange, isAnyRange, priceRangeLabel, ratingRangeLabel, type NumRange } from "@/lib/chartRanges";
 
 const BubbleChart = dynamic(() => import("@/components/BubbleChart"), { ssr: false });
 const ValueMap = dynamic(() => import("@/components/ValueMap"), { ssr: false });
@@ -91,7 +91,8 @@ export default function HomeClient({ children, initialRatings, initialBrands, in
   const [groupMode, setGroupMode]   = useState<GroupMode>("distillery");
   const [sizeMode,  setSizeMode]    = useState<BubbleSizeMode>("price");
   const [searchQuery, setSearchQuery] = useState("");
-  const [priceRange, setPriceRange] = useState<PriceRange>(ANY_PRICE);
+  const [priceRange, setPriceRange] = useState<NumRange>(ANY_RANGE);
+  const [ratingRange, setRatingRange] = useState<NumRange>(ANY_RANGE);
   const [selectedGroup, setSelectedGroup] = useState<string | null>(null);
   const [selectedBottle, setSelectedBottle] = useState<BottleInfo | null>(null);
   const [flaggedBottle, setFlaggedBottle] = useState<{ id: string; name: string } | null>(null);
@@ -169,19 +170,31 @@ export default function HomeClient({ children, initialRatings, initialBrands, in
     return base;
   }, [mergedBrands, showDiscontinued]);
 
-  // The Top Rated list follows the budget set on the value map. The other
-  // views have no budget control, so there the list covers every bottle.
-  const budgetActive = viewMode === "value" && !isAnyPrice(priceRange);
+  // The Top Rated list follows the budget and rating band set on the value
+  // map. The other views have neither control, so there the list covers
+  // every bottle.
+  const budgetActive = viewMode === "value" && !isAnyRange(priceRange);
+  const bandActive = viewMode === "value" && !isAnyRange(ratingRange);
   const leaderboardBrands = useMemo((): Brand[] => {
-    if (!budgetActive) return displayBrands;
+    if (!budgetActive && !bandActive) return displayBrands;
     return displayBrands.map((b) => ({
       ...b,
       subBrands: b.subBrands.map((sb) => ({
         ...sb,
-        bottles: sb.bottles.filter((bt) => inPriceRange(bt.price, priceRange)),
+        bottles: sb.bottles.filter((bt) => {
+          if (budgetActive && !inRange(bt.price, priceRange)) return false;
+          const avg = ratings[bt.id]?.avg;
+          return !bandActive || (avg !== undefined && inRange(avg, ratingRange));
+        }),
       })),
     }));
-  }, [displayBrands, budgetActive, priceRange]);
+  }, [displayBrands, budgetActive, bandActive, priceRange, ratingRange, ratings]);
+  const leaderboardScope = [
+    budgetActive ? priceRangeLabel(priceRange) : null,
+    bandActive ? `rated ${ratingRangeLabel(ratingRange).toLowerCase()}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   // ── Stats for current view ────────────────────────────────────────────────
   const viewStats = useMemo(() => {
@@ -459,7 +472,7 @@ export default function HomeClient({ children, initialRatings, initialBrands, in
             <div className="w-60 flex-shrink-0 hidden lg:block">
               <TopRatedLeaderboard
                 brands={leaderboardBrands}
-                budgetLabel={budgetActive ? priceRangeLabel(priceRange) : undefined}
+                budgetLabel={leaderboardScope || undefined}
                 ratings={ratings}
                 searchQuery={searchQuery}
                 groupMode={groupMode}
@@ -481,6 +494,8 @@ export default function HomeClient({ children, initialRatings, initialBrands, in
                   searchQuery={searchQuery}
                   priceRange={priceRange}
                   onPriceRangeChange={setPriceRange}
+                  ratingRange={ratingRange}
+                  onRatingRangeChange={setRatingRange}
                   onBottleClick={openBottleById}
                   from={travelFrom}
                 />
